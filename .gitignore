@@ -60,3 +60,5 @@ modules.order
 Module.symvers
 Mkfile.old
 dkms.conf
+
+cp16/scripts/CabSim_mini.ld
