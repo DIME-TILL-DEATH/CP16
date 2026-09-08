@@ -5,7 +5,7 @@
 //#else
 //#include "sigma_cod_rv.h"
 //#endif
-#include "gpio.h"
+#include "PERIPHERY/gpio.h"
 
 
 ad_data_t adc_data[BLOCK_SIZE * 2];

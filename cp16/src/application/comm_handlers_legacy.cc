@@ -1,17 +1,12 @@
 #include "console_handlers.h"
-
 #include "comm_handlers_legacy.h"
 
-#include "TASKS/uitask.h"
+#include "ADAU/adau1701.h"
+#include "PERIPHERY/gpio.h"
 
 #include "math.h"
 #include "ff.h"
-
-#include "gpio.h"
 #include "eeprom.h"
-
-#include "ADAU/adau1701.h"
-
 #include "preset.h"
 
 #include "PROCESSING/amp_imp.h"
@@ -20,6 +15,8 @@
 #include "PROCESSING/filters.h"
 #include "PROCESSING/reverb.h"
 #include "PROCESSING/sound_processing.h"
+
+#include "TASKS/uitask.h"
 
 extern ParametricEq parametricEq0;
 

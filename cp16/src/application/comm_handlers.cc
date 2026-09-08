@@ -3,11 +3,11 @@
 
 #include "appdefs.h"
 
-#include "ff.h"
-#include "gpio.h"
-#include "eeprom.h"
+#include "PERIPHERY/gpio.h"
 #include "ADAU/adau1701.h"
 
+#include "ff.h"
+#include "eeprom.h"
 #include "preset.h"
 
 #include "TASKS/spectrumtask.h"

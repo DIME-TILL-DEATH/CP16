@@ -1,16 +1,14 @@
-#include "appdefs.h"
+#include "uitask.h"
 
-#include "gpio.h"
-#include "eeprom.h"
+#include "PERIPHERY/gpio.h"
+#include "PERIPHERY/debug_led.h"
 #include "AT45DB321.h"
-#include "debug_led.h"
-
 #include "ADAU/adau1701.h"
 
+#include "eeprom.h"
 #include "preset.h"
 
 #include "PROCESSING/sound_processing.h"
-
 #include "PROCESSING/amp_imp.h"
 #include "PROCESSING/compressor.h"
 #include "PROCESSING/eq.h"
@@ -20,7 +18,6 @@
 #include "PROCESSING/chorus.h"
 #include "PROCESSING/phaser.h"
 #include "PROCESSING/delay.h"
-#include "uitask.h"
 
 extern ParametricEq parametricEq0;
 extern ParametricEq parametricEq1;

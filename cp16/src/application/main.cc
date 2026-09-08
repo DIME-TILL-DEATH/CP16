@@ -1,21 +1,21 @@
-
 #define __KLIBC_WRAPS_IMPL__
 
 #include "appdefs.h"
+
+#include "ff.h"
 #include "mmgr.h"
-#include "TASKS/usbtask.h"
 #include "storage.h"
 #include "AT45DB321.h"
 #include "bt.h"
 #include "errno.h"
+
+
 #include "ADAU/adau1701.h"
-#include "usb_bsp.h"
-#include "debug_led.h"
-#include "ff.h"
-#include "gpio.h"
+#include "PERIPHERY/debug_led.h"
 
 #include "TASKS/uitask.h"
 #include "TASKS/spectrumtask.h"
+#include "TASKS/usbtask.h"
 
 volatile uint8_t usb_type = 0;
 volatile uint32_t sysclock ;

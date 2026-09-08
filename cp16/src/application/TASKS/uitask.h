@@ -1,4 +1,7 @@
-#ifndef __CS_H__
+#ifndef __UITASK_H__
+#define __UITASK_H__
+
+#include "appdefs.h"
 
 class TUITask : public TTask
 {
@@ -40,7 +43,7 @@ public:
 
 void preset_change(void);
 void set_parameters(void);
-bool CS_activateIr(const emb_string& irFilePath);
+bool CS_activateIr(const std::emb_string& irFilePath);
 
 extern uint8_t ind_en;
 

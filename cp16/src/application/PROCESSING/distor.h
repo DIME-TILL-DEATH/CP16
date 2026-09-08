@@ -1,3 +1,6 @@
+#ifndef __DISTOR_H__
+#define __DISTOR_H__
+
 #include "appdefs.h"
 #include "FirststFilt.h"
 #include <vdt/vdt.h>
@@ -148,3 +151,5 @@ public:
 private:
 
 };
+
+#endif
