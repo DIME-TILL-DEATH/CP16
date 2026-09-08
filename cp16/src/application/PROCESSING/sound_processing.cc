@@ -1,10 +1,3 @@
-/*
- * sound_processing.cc
- *
- *  Created on: Oct 16, 2024
- *      Author: dime
- */
-
 #include "sound_processing.h"
 
 #include "amp_imp.h"
@@ -22,7 +15,7 @@
 
 #include "ADAU/adau1701.h"
 
-#include "spectrum.h"
+#include "TASKS/spectrumtask.h"
 
 bool consoleBusy = false;
 
@@ -171,10 +164,8 @@ extern "C" void SPI2_IRQHandler()
 
 	if (frame_part == 2)
 	{
-//		adau_dma_transmit(DSP_AUXIN_ADDRESS, &aux_samples[aux_smpl_rd_ptr][1], 4);
 		adau_dma_transmit(DSP_SAFELOAD_DATA0_ADDRESS, &aux_samples[aux_smpl_rd_ptr][0], 5 * 2);
 		send_ist = true;
-//		aux_smpl_rd_ptr++;
 		aux_smpl_rd_ptr += 2;  // Decimation! result max frequency 12kHz
 		if (aux_smpl_rd_ptr == BLOCK_SIZE * 2)
 			aux_smpl_rd_ptr = 0;
@@ -235,15 +226,12 @@ extern "C" void DMA1_Stream3_IRQHandler()
 
 	if(frame_part != 0) frame_part = 0; // correct SPI and DMA position
 
-//	GPIO_SetBits(GPIOB, GPIO_Pin_7);
 	for(int i=0; i < BLOCK_SIZE; i++)
 	{
 		kgp_sdk_libc::memcpy(&aux_samples[aux_smpl_wr_ptr], &buf_aux_samples[i], 5);
 		aux_smpl_wr_ptr++;
 		if(aux_smpl_wr_ptr == 2 * BLOCK_SIZE) aux_smpl_wr_ptr = 0;
 	}
-//	GPIO_ResetBits(GPIOB, GPIO_Pin_7);
-
 	//---------------------------Input sample convert------------------------------------
 	for (uint8_t i = 0; i < BLOCK_SIZE; i++)
 	{
@@ -274,17 +262,10 @@ extern "C" void DMA1_Stream3_IRQHandler()
 	//---------------------------------------------Processing------------------------------------
 	if(!tuner_use)
 	{
-//		float l_samples[block_size];
-//		float r_samples[block_size];
-
 		for (int i = 0; i < MAX_PROCESSING_STAGES; i++)
 		{
 			if (processing_stage[i]) //pointer check
 				processing_stage[i](processing_samples, processing_samples);
-
-//			r_samples[i] = processing_samples[i];
-//			if(system_parameters.output_mode == MONITOR) l_samples[i] = mon_sample[i];
-//			else l_samples[i] = r_samples[i];
 		}
 
 		if(stereo_stage1) stereo_stage1(processing_samples, processing_samples, out_sampleL, out_sampleR);

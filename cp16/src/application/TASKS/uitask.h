@@ -1,9 +1,9 @@
 #ifndef __CS_H__
 
-class TCSTask : public TTask
+class TUITask : public TTask
 {
 public:
-  TCSTask () ;
+  TUITask () ;
   inline void Give()
      {
         sem-> Give () ;
@@ -44,7 +44,7 @@ bool CS_activateIr(const emb_string& irFilePath);
 
 extern uint8_t ind_en;
 
-extern TCSTask* CSTask ;
+extern TUITask* UITask ;
 
 extern char loadedCab[256];
 

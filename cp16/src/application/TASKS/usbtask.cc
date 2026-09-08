@@ -1,22 +1,18 @@
-#include "usb.h"
+#include "usbtask.h"
 
 #include "class/msc/usbd_msc_core.h"
-
 #include "class/cdc/usbd_cdc_core.h"
 #include "class/cdc/usbd_cdc_if.h"
-
 #include "usbd_usr.h"
 #include "usbd_desc.h"
 #include "usb_dcd_int.h"
-#include "cs.h"
+
 #include "ADAU/adau1701.h"
 
-
+#include "TASKS/uitask.h"
 #include "console.h"
 
-
 TUsbTask* UsbTask ;
-
 //------------------------------------------------------------------------------
 TUsbTask::TUsbTask (mode_t val) : TTask()
 	   {

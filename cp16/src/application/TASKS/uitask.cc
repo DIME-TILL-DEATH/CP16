@@ -5,8 +5,6 @@
 #include "AT45DB321.h"
 #include "debug_led.h"
 
-#include "cs.h"
-
 #include "ADAU/adau1701.h"
 
 #include "preset.h"
@@ -22,6 +20,7 @@
 #include "PROCESSING/chorus.h"
 #include "PROCESSING/phaser.h"
 #include "PROCESSING/delay.h"
+#include "uitask.h"
 
 extern ParametricEq parametricEq0;
 extern ParametricEq parametricEq1;
@@ -42,13 +41,13 @@ extern volatile uint8_t usb_type;
 
 void start_usb(uint8_t type);
 
-TCSTask *CSTask;
+TUITask *UITask;
 
-TCSTask::TCSTask()
+TUITask::TUITask()
 	:TTask() {
 }
 
-void TCSTask::Code() {
+void TUITask::Code() {
 	bool started = false;
 	init();
 
@@ -143,6 +142,9 @@ inline void key_check(void)
 }
 
 void preset_change(void){
+
+	//TODO: fade by ADAU,
+	// Register 0x081C(2076), D4 - ADM, mute SC, D3 - DAM, mute DAC, active low , "1" -transmit signals
 	fade_out();
 	while (!is_fade_complete());
 

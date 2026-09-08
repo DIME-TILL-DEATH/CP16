@@ -5,11 +5,11 @@
 
 #include "ff.h"
 
-#include "spectrum.h"
 #include "console.h"
 // #include "rt_counter.h"
 // #include "int2str.h"
 #include "PROCESSING/filters.h"
+#include "spectrumtask.h"
 // #include "gu.h"
 
 static const  char* note_name_table[] =

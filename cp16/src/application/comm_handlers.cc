@@ -1,20 +1,17 @@
-#include "appdefs.h"
-
 #include "console_handlers.h"
 #include "comm_handlers_legacy.h"
 
-#include "cs.h"
+#include "appdefs.h"
 
 #include "ff.h"
-
 #include "gpio.h"
 #include "eeprom.h"
-
 #include "ADAU/adau1701.h"
 
 #include "preset.h"
 
-#include "spectrum.h"
+#include "TASKS/spectrumtask.h"
+#include "TASKS/uitask.h"
 
 #include "PROCESSING/amp_imp.h"
 #include "PROCESSING/compressor.h"

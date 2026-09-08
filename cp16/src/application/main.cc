@@ -1,11 +1,11 @@
+
 #define __KLIBC_WRAPS_IMPL__
 
 #include "appdefs.h"
 #include "mmgr.h"
-#include "usb.h"
+#include "TASKS/usbtask.h"
 #include "storage.h"
 #include "AT45DB321.h"
-#include "cs.h"
 #include "bt.h"
 #include "errno.h"
 #include "ADAU/adau1701.h"
@@ -14,7 +14,8 @@
 #include "ff.h"
 #include "gpio.h"
 
-#include "spectrum.h"
+#include "TASKS/uitask.h"
+#include "TASKS/spectrumtask.h"
 
 volatile uint8_t usb_type = 0;
 volatile uint32_t sysclock ;
@@ -66,7 +67,6 @@ void pin_usb_init(void){
 	GPIO_Init(GPIOA, &GPIO_InitStructure);
 }
 
-//volatile uint64_t zw = 78 ;
 int main(void){
 	pin_usb_init();
 	if(!(GPIOA->IDR & GPIO_Pin_9))
@@ -77,8 +77,8 @@ int main(void){
 	DebugLedConfig();
 	AT45DB321_Init();
 
-	CSTask =  new TCSTask() ;
-	CSTask->Create("CS", 20*configMINIMAL_STACK_SIZE , 0);
+	UITask = new TUITask() ;
+	UITask->Create("CS", 20*configMINIMAL_STACK_SIZE , 0);
 
 	SpectrumTask = new TSpectrumTask();
 	SpectrumTask->Create("STR", 20*configMINIMAL_STACK_SIZE, 0);
