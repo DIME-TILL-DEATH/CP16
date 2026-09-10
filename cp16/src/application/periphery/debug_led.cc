@@ -28,7 +28,7 @@ void LedTimerCallback( TimerHandle_t pxTimer )
     }
 }
 
-void DebugLedConfig()
+void HW_DebugLedConfig()
 {
     GPIO_InitTypeDef GPIO_InitStructure;
     RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_GPIOC, ENABLE);
@@ -49,7 +49,7 @@ void DebugLedConfig()
     TimerHandle_t timer = xTimerCreate  ( ( const char * const) "Timer", led_conf[0].OnTicks , pdTRUE, ( void * ) &led_conf[0] , led_conf[0].fnc  );
     xTimerStart( timer, 0 ) ;
 }
-void led_pulse_config(uint8_t val)
+void HW_LedPulseConfig(uint8_t val)
 {
 	if(val)
 	{

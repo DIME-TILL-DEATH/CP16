@@ -1,23 +1,22 @@
-#include "uitask.h"
+#include "../tasks/uitask.h"
 
-#include "PERIPHERY/gpio.h"
-#include "PERIPHERY/debug_led.h"
+#include "../adau/adau1701.h"
+#include "../periphery/debug_led.h"
+#include "../periphery/gpio.h"
+#include "../processing/amp_imp.h"
+#include "../processing/chorus.h"
+#include "../processing/compressor.h"
+#include "../processing/delay.h"
+#include "../processing/eq.h"
+#include "../processing/fades.h"
+#include "../processing/filters.h"
+#include "../processing/phaser.h"
+#include "../processing/sound_processing.h"
+#include "../processing/tremolo.h"
 #include "AT45DB321.h"
-#include "ADAU/adau1701.h"
-
 #include "eeprom.h"
 #include "preset.h"
 
-#include "PROCESSING/sound_processing.h"
-#include "PROCESSING/amp_imp.h"
-#include "PROCESSING/compressor.h"
-#include "PROCESSING/eq.h"
-#include "PROCESSING/fades.h"
-#include "PROCESSING/filters.h"
-#include "PROCESSING/tremolo.h"
-#include "PROCESSING/chorus.h"
-#include "PROCESSING/phaser.h"
-#include "PROCESSING/delay.h"
 
 extern ParametricEq parametricEq0;
 extern ParametricEq parametricEq1;
@@ -44,16 +43,14 @@ TUITask::TUITask()
 	:TTask() {
 }
 
-void TUITask::Code() {
-	bool started = false;
-	init();
-
+void TUITask::Code()
+{
 	PRESET_init();
 
 	DSP_init();
 	EEPROM_folderInit();
 
-	adau_init_ic();
+	ADAU_InitIc();
 
 	delay_nop(0xffff);
 
@@ -63,7 +60,8 @@ void TUITask::Code() {
 	version_string[kgp_sdk_libc::strlen(dev)] = '.';
 	kgp_sdk_libc::strcpy(version_string + kgp_sdk_libc::strlen(dev) + 1, ver);
 
-	if (kgp_sdk_libc::strcmp(version_string, system_parameters.firmware_version)) {
+	if (kgp_sdk_libc::strcmp(version_string, system_parameters.firmware_version))
+	{
 		system_parameters.eol_symb = '\n';
 		kgp_sdk_libc::memset(system_parameters.firmware_version, 0,
 				FIRMWARE_STRING_SIZE);
@@ -73,8 +71,9 @@ void TUITask::Code() {
 		EEPROM_saveSys();
 	}
 
-	adau_run();
+	ADAU_Run();
 
+	bool started = false;
 	while (1)
 	{
 		if (!usb_flag)
@@ -92,12 +91,11 @@ void TUITask::Code() {
 				NVIC_SystemReset();
 		}
 
-		if (!started){
+		if(!started)
+		{
 			NVIC_EnableIRQ(DMA1_Stream5_IRQn);
 			SPI_I2S_DMACmd(adau_com_spi, SPI_I2S_DMAReq_Tx, ENABLE);
 			NVIC_EnableIRQ(SPI2_IRQn);
-
-//			key_check();
 
 #ifdef __LA3_MOD__
 			// LA3 starting with clean channel
@@ -165,14 +163,14 @@ bool CS_activateIr(const emb_string &irFilePath) {
 	cleanCabData();
 	if (EEPROM_loadIr(cab_data, irFilePath, err_msg) != true) {
 		processing_params.impulse_avaliable = 0;
-		led_pulse_config(1);
+		HW_LedPulseConfig(1);
 
 		kgp_sdk_libc::memset(loadedCab, 0, 256); // debug info
 		return false;
 	} else {
-		dsp_upload_ir(cab_data);
+		ADAU_UploadIr(cab_data);
 		processing_params.impulse_avaliable = 1;
-		led_pulse_config(0);
+		HW_LedPulseConfig(0);
 
 		kgp_sdk_libc::memcpy(loadedCab, irFilePath.c_str(), sizeof(irFilePath));
 		return true;

@@ -7,7 +7,7 @@
 
 #include "preset.h"
 
-#include "PROCESSING/eq.h"
+#include "processing/eq.h"
 
 char current_preset_name[PRESET_NAME_LENGTH];
 preset_data_legacy_t __CCM_BSS__ default_legacy_preset;

@@ -1,7 +1,7 @@
-#include "chorus.h"
+#include "../processing/chorus.h"
 
 #include <vdt/vdt.h>
-#include "fx_sin.h"
+#include "../processing/fx_sin.h"
 
 float __CCM_BSS__ memchor[2048];
 float __CCM_BSS__ det_w[2048];

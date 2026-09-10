@@ -1,5 +1,7 @@
-#include "usbtask.h"
+#include "../tasks/usbtask.h"
 
+#include "../adau/adau1701.h"
+#include "../tasks/uitask.h"
 #include "class/msc/usbd_msc_core.h"
 #include "class/cdc/usbd_cdc_core.h"
 #include "class/cdc/usbd_cdc_if.h"
@@ -7,9 +9,6 @@
 #include "usbd_desc.h"
 #include "usb_dcd_int.h"
 
-#include "ADAU/adau1701.h"
-
-#include "TASKS/uitask.h"
 #include "console.h"
 
 TUsbTask* UsbTask ;

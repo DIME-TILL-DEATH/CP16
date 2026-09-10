@@ -1,4 +1,4 @@
-#include "compressor.h"
+#include "../processing/compressor.h"
 
 #include "log.h"
 #include "exp.h"

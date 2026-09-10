@@ -3,8 +3,7 @@
 
 #include "appdefs.h"
 
-void DebugLedConfig();
-void DualPulseConfig();
-void led_pulse_config(uint8_t val);
+void HW_DebugLedConfig();
+void HW_LedPulseConfig(uint8_t val);
 
 #endif /*__DEBUG_LED_H__*/

@@ -1,4 +1,4 @@
-#include "../PROCESSING/filters.h"
+#include "../processing/filters.h"
 
 #include "appdefs.h"
 

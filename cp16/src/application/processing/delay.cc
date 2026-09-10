@@ -1,10 +1,10 @@
-#include "delay.h"
+#include "../processing/delay.h"
 
+#include "../processing/fx_sin.h"
+#include "../processing/simple_filter.h"
 #include "appdefs.h"
-#include "fx_sin.h"
 #include "vdt/vdt.h"
 
-#include "simple_filter.h"
 
 #define DELAY_BUFF_SIZE 12000
 int16_t del_buf[DELAY_BUFF_SIZE];

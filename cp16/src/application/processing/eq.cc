@@ -6,7 +6,7 @@
  */
 
 
-#include "eq.h"
+#include "../processing/eq.h"
 
 const float legacyCenterFreq[] = {120.0, 360.0, 800.0, 2000.0, 6000.0};
 

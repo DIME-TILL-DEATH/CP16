@@ -1,11 +1,11 @@
 #include "appdefs.h"
 #include "eeprom.h"
-#include "ADAU/adau1701.h"
 #include "ff.h"
 #include "console.h"
 
 #include "preset.h"
 #include <list.h>
+#include "adau/adau1701.h"
 
 float __CCM_BSS__ cab_data[1024];
 

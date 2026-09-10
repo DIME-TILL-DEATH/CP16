@@ -5,10 +5,10 @@
  *      Author: dime
  */
 
-#include "../PROCESSING/amp_imp.h"
+#include "../processing/amp_imp.h"
 
-#include "../PROCESSING/sound_processing.h"
-#include "ADAU/adau1701.h"
+#include "../adau/adau1701.h"
+#include "../processing/sound_processing.h"
 
 arm_fir_instance_f32 pa_instance;
 

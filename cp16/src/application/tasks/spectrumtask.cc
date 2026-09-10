@@ -3,13 +3,14 @@
 // http://habrahabr.ru/post/247385/
 // https://code.google.com/p/ctuner/source/browse/trunk/windows/Tuner.c
 
+#include "../tasks/spectrumtask.h"
+
 #include "ff.h"
 
 #include "console.h"
 // #include "rt_counter.h"
 // #include "int2str.h"
-#include "PROCESSING/filters.h"
-#include "spectrumtask.h"
+#include "../processing/filters.h"
 // #include "gu.h"
 
 static const  char* note_name_table[] =

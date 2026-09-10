@@ -8,8 +8,8 @@
 #ifndef SRC_APPLICATION_PROCESSING_EQ_H_
 #define SRC_APPLICATION_PROCESSING_EQ_H_
 
+#include "../processing/simple_filter.h"
 #include "appdefs.h"
-#include "simple_filter.h"
 #include "preset.h"
 
 #define FILT_PI 3.14159265358979323846f

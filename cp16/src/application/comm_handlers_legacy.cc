@@ -1,22 +1,21 @@
 #include "console_handlers.h"
 #include "comm_handlers_legacy.h"
 
-#include "ADAU/adau1701.h"
-#include "PERIPHERY/gpio.h"
-
 #include "math.h"
+
+#include "adau/adau1701.h"
 #include "ff.h"
 #include "eeprom.h"
+#include "periphery/gpio.h"
 #include "preset.h"
+#include "processing/amp_imp.h"
+#include "processing/compressor.h"
+#include "processing/eq.h"
+#include "processing/filters.h"
+#include "processing/reverb.h"
+#include "processing/sound_processing.h"
 
-#include "PROCESSING/amp_imp.h"
-#include "PROCESSING/compressor.h"
-#include "PROCESSING/eq.h"
-#include "PROCESSING/filters.h"
-#include "PROCESSING/reverb.h"
-#include "PROCESSING/sound_processing.h"
-
-#include "TASKS/uitask.h"
+#include "tasks/uitask.h"
 
 extern ParametricEq parametricEq0;
 
@@ -132,7 +131,7 @@ static void current_cabinet_comm_handler(TReadLine *rl, TReadLine::const_symbol_
 //							}
 //						}
 
-						dsp_upload_ir(cab_data);
+						ADAU_UploadIr(cab_data);
 						cleanCabData();
 						processing_params.impulse_avaliable = 1;
 						current_preset.cab_sim_on = 1;

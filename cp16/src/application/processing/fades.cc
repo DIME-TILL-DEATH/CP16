@@ -5,7 +5,7 @@
  *      Author: dime
  */
 
-#include "../PROCESSING/fades.h"
+#include "../processing/fades.h"
 
 bool fade_processing = false;
 bool is_fade_direction_down;

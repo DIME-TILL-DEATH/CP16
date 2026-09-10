@@ -1,7 +1,7 @@
-#include "tremolo.h"
+#include "../processing/tremolo.h"
 
 #include <vdt/vdt.h>
-#include "fx_sin.h"
+#include "../processing/fx_sin.h"
 
 float tr_phase;
 float tr_rate = 0.00001f;

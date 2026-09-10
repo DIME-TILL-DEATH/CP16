@@ -1,29 +1,28 @@
+#include "adau/adau1701.h"
 #include "console_handlers.h"
 #include "comm_handlers_legacy.h"
 
 #include "appdefs.h"
 
-#include "PERIPHERY/gpio.h"
-#include "ADAU/adau1701.h"
-
 #include "ff.h"
 #include "eeprom.h"
+#include "periphery/gpio.h"
 #include "preset.h"
+#include "processing/amp_imp.h"
+#include "processing/chorus.h"
+#include "processing/compressor.h"
+#include "processing/delay.h"
+#include "processing/eq.h"
+#include "processing/fades.h"
+#include "processing/filters.h"
+#include "processing/phaser.h"
+#include "processing/reverb.h"
+#include "processing/sound_processing.h"
+#include "processing/tremolo.h"
 
-#include "TASKS/spectrumtask.h"
-#include "TASKS/uitask.h"
+#include "tasks/spectrumtask.h"
+#include "tasks/uitask.h"
 
-#include "PROCESSING/amp_imp.h"
-#include "PROCESSING/compressor.h"
-#include "PROCESSING/eq.h"
-#include "PROCESSING/fades.h"
-#include "PROCESSING/filters.h"
-#include "PROCESSING/tremolo.h"
-#include "PROCESSING/chorus.h"
-#include "PROCESSING/phaser.h"
-#include "PROCESSING/reverb.h"
-#include "PROCESSING/delay.h"
-#include "PROCESSING/sound_processing.h"
 
 extern ParametricEq parametricEq0;
 extern ParametricEq parametricEq1;
@@ -361,7 +360,7 @@ static void ir_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *a
 
 			if (imp_count > 983) break;
 		} while (1);
-		dsp_upload_ir(cab_data);
+		ADAU_UploadIr(cab_data);
 		processing_params.impulse_avaliable = 1;
 		cleanCabData();
 		msg_console("ir preview\rAPPLIED\n");
@@ -871,7 +870,7 @@ static void fs_format_command_handler(TReadLine *rl, TReadLine::const_symbol_typ
 	fade_out();
 	while (!is_fade_complete()) {
 	};
-	adau_mute();
+	ADAU_Mute();
 	NVIC_DisableIRQ (DMA1_Stream3_IRQn);
 	NVIC_DisableIRQ (SPI2_IRQn);
 
@@ -882,7 +881,7 @@ static void fs_format_command_handler(TReadLine *rl, TReadLine::const_symbol_typ
 
 static void fw_update_command_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count) {
 	fade_out();
-	adau_mute();
+	ADAU_Mute();
 	while (!is_fade_complete()) {
 	};
 	NVIC_DisableIRQ (DMA1_Stream3_IRQn);

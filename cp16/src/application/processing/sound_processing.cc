@@ -1,21 +1,21 @@
-#include "sound_processing.h"
+#include "../processing/sound_processing.h"
 
+#include "../adau/adau1701.h"
+#include "../processing/amp_imp.h"
+#include "../processing/chorus.h"
+#include "../processing/compressor.h"
+#include "../processing/delay.h"
+#include "../processing/eq.h"
+#include "../processing/fades.h"
+#include "../processing/filters.h"
+#include "../processing/phaser.h"
+#include "../processing/reverb.h"
+#include "../processing/tremolo.h"
+#include "../tasks/spectrumtask.h"
 #include "amp_imp.h"
-#include "compressor.h"
-#include "fades.h"
-#include "filters.h"
-#include "tremolo.h"
-#include "chorus.h"
-#include "phaser.h"
-#include "reverb.h"
-#include "delay.h"
-#include "eq.h"
-
 #include "preset.h"
 
-#include "ADAU/adau1701.h"
 
-#include "TASKS/spectrumtask.h"
 
 bool consoleBusy = false;
 
@@ -164,7 +164,7 @@ extern "C" void SPI2_IRQHandler()
 
 	if (frame_part == 2)
 	{
-		adau_dma_transmit(DSP_SAFELOAD_DATA0_ADDRESS, &aux_samples[aux_smpl_rd_ptr][0], 5 * 2);
+		ADAU_DmaTransmit(DSP_SAFELOAD_DATA0_ADDRESS, &aux_samples[aux_smpl_rd_ptr][0], 5 * 2);
 		send_ist = true;
 		aux_smpl_rd_ptr += 2;  // Decimation! result max frequency 12kHz
 		if (aux_smpl_rd_ptr == BLOCK_SIZE * 2)

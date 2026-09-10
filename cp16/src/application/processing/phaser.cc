@@ -1,7 +1,7 @@
-#include "phaser.h"
+#include "../processing/phaser.h"
 
 #include <vdt/vdt.h>
-#include "fx_sin.h"
+#include "../processing/fx_sin.h"
 
 float __CCM_BSS__ phaser_mem[16];
 

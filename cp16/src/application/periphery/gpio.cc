@@ -1,10 +1,11 @@
-#include "appdefs.h"
 #include "gpio.h"
+
 #include "eeprom.h"
 
 //-----------------------------------------------------------------
-void init(void){
-	RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_GPIOB,ENABLE);
+void HW_GpioInit(void)
+{
+	RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_GPIOA | RCC_AHB1Periph_GPIOB, ENABLE);
 
 	GPIO_InitTypeDef  GPIO_InitStructure;
 
@@ -25,12 +26,13 @@ void init(void){
 											 GPIO_Pin_13 | GPIO_Pin_14 | GPIO_Pin_15;
 	GPIO_Init(GPIOC, &GPIO_InitStructure);
 
-	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_4 | GPIO_Pin_5 | GPIO_Pin_6 | GPIO_Pin_7 | GPIO_Pin_8 | GPIO_Pin_9 |
-								GPIO_Pin_15 ;
+	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_4 | GPIO_Pin_5 | GPIO_Pin_6 |
+									GPIO_Pin_7 | GPIO_Pin_8 | GPIO_Pin_9 |
+									GPIO_Pin_15 ;
 	GPIO_Init(GPIOB, &GPIO_InitStructure);
 
-	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0 | GPIO_Pin_1 | GPIO_Pin_2 | GPIO_Pin_4 | GPIO_Pin_8 | GPIO_Pin_10
-								/*| GPIO_Pin_13 | GPIO_Pin_14*/;
+	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0 | GPIO_Pin_1 | GPIO_Pin_2 |
+									GPIO_Pin_4 | GPIO_Pin_8 | GPIO_Pin_10;
 	GPIO_Init(GPIOA, &GPIO_InitStructure);
 
 	// управление мапами пресетов gpiob pin11
@@ -39,8 +41,19 @@ void init(void){
 	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_11;
 	GPIO_Init(GPIOB, &GPIO_InitStructure);
 
-	EXTI_InitTypeDef exti ;
-	EXTI_StructInit( &exti);
+	// USB sense pin
+	GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IN;
+	GPIO_InitStructure.GPIO_OType = GPIO_OType_PP ;
+	GPIO_InitStructure.GPIO_PuPd = GPIO_PuPd_DOWN;
+	GPIO_InitStructure.GPIO_Speed = GPIO_Low_Speed ;
+	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_9;
+	GPIO_Init(GPIOA, &GPIO_InitStructure);
+}
+
+void HW_ExtiInit()
+{
+	EXTI_InitTypeDef exti;
+	EXTI_StructInit(&exti);
 
 	exti.EXTI_Mode = EXTI_Mode_Interrupt;
 	exti.EXTI_Trigger = EXTI_Trigger_Rising_Falling;
@@ -88,7 +101,8 @@ void init(void){
 	SYSCFG_EXTILineConfig(EXTI_PortSourceGPIOB, EXTI_PinSource11);
 }
 
-void pinInterrupt(){
+void pinInterrupt()
+{
 	static volatile bool fst = true;
 	if(fst) {
 		fst = false;
@@ -125,25 +139,22 @@ void pinInterrupt(){
 	portYIELD_FROM_ISR(HigherPriorityTaskWoken);
 }
 
-extern "C" void EXTI0_IRQHandler(){
+extern "C" void EXTI0_IRQHandler()
+{
 	EXTI_ClearFlag(EXTI_Line0);
 	pinInterrupt();
 }
 
-extern "C" void EXTI1_IRQHandler(){
+extern "C" void EXTI1_IRQHandler()
+{
 	EXTI_ClearFlag(EXTI_Line1);
 	pinInterrupt();
 }
 
-extern "C" void EXTI15_10_IRQHandler(){
+extern "C" void EXTI15_10_IRQHandler()
+{
 	EXTI_ClearFlag(EXTI_Line10);
 	EXTI_ClearFlag(EXTI_Line11);
 	pinInterrupt();
-}
-
-inline unsigned long GetCpuClock(void){
-	RCC_ClocksTypeDef rrc ;
-	RCC_GetClocksFreq ( &rrc) ;
-	return rrc.SYSCLK_Frequency ;
 }
 //---------------------------------------------------------------------------

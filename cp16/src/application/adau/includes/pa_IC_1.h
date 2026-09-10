@@ -19,8 +19,8 @@
 #ifndef __PA_IC_1_H__
 #define __PA_IC_1_H__
 
+#include "../../adau/includes/pa_IC_1_REG.h"
 #include "SigmaStudioFW.h"
-#include "pa_IC_1_REG.h"
 
 #define DEVICE_ARCHITECTURE_IC_1                  "ADAU1701"
 #define DEVICE_ADDR_IC_1                          0x0

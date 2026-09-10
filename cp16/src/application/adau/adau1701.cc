@@ -1,11 +1,33 @@
-#include "appdefs.h"
 #include "adau1701.h"
-//#ifdef __PA_VERSION__
 #include "adau_programm_pa-rv.h"
-//#else
-//#include "sigma_cod_rv.h"
-//#endif
-#include "PERIPHERY/gpio.h"
+
+#include "periphery/gpio.h"
+
+const uint8_t R3_HWCONFIGURATION_IC_1_Default[] =
+{
+		0x00, 0x18, //0x18, 		//2076 - dsp core control
+		0x08, 				//2077 - reserved
+		0x00, 0x00,	 		//2078 - serial output control
+		0x00, 	    		//2079 - serial input control
+		0x44, 0x40, 0x00, 	//2080 MP
+		0x44, 0x04, 0x00, 	//2081 MP
+		0x00, 0x00, 	  	//2082
+		0x00, 0x00, 		//2083
+		0x00, 0x00, 		//2084
+		0x00, 0x00, 		//2085
+		0x00, 0x00, 		//2086
+		0x00, 0x01			//2087
+};
+
+const uint8_t HWSF_ADDR0[] =
+{
+		0x00, 0x00
+};
+
+const uint8_t HWCONTROL_IST[] =
+{
+		0x00, 0x3C 		//2076 - dsp core control, IST - initiate safeload transfer
+};
 
 
 ad_data_t adc_data[BLOCK_SIZE * 2];
@@ -14,7 +36,7 @@ da_data_t dac_data[BLOCK_SIZE * 2];
 #define SPI3_DMA_BUFFER_SIZE 16
 uint8_t spi_com_buffer[SPI3_DMA_BUFFER_SIZE];
 
-void adau_transmit(uint16_t address, uint8_t* data, uint32_t size)
+void ADAU_PendingTransmit(uint16_t address, uint8_t* data, uint32_t size)
 {
 	GPIO_ResetBits(adau_spi_cs_port, adau_spi_cs);
 
@@ -38,25 +60,25 @@ void adau_transmit(uint16_t address, uint8_t* data, uint32_t size)
 	GPIO_SetBits(adau_spi_cs_port, adau_spi_cs);
 }
 
-void adau_run(void)
+void ADAU_Run(void)
 {
 	uint8_t sig_run[]={0, 0x1c};
-	adau_transmit(DSP_CTRL_ADDRESS, (uint8_t*)sig_run, 2);
+	ADAU_PendingTransmit(DSP_CTRL_ADDRESS, (uint8_t*)sig_run, 2);
 }
 
-void adau_mute(void)
+void ADAU_Mute(void)
 {
 	uint8_t sig_mute[]={0, 0x14};
-	adau_transmit(DSP_CTRL_ADDRESS, (uint8_t*)sig_mute, 2);
+	ADAU_PendingTransmit(DSP_CTRL_ADDRESS, (uint8_t*)sig_mute, 2);
 }
 
-void adau_clear(void)
+void ADAU_Clear(void)
 {
 	uint8_t sig_clear[]={0, 0};
-	adau_transmit(DSP_CTRL_ADDRESS, (uint8_t*)sig_clear, 2);
+	ADAU_PendingTransmit(DSP_CTRL_ADDRESS, (uint8_t*)sig_clear, 2);
 }
 
-void adau_init_reset_pin()
+void ADAU_InitResetPin()
 {
 	GPIO_InitTypeDef GPIO_InitStructure;
 
@@ -71,7 +93,7 @@ void adau_init_reset_pin()
 	GPIO_ResetBits(DSP_RESET_PORT, DSP_RESET_PIN);
 }
 
-void adau_init_ic (void)
+void ADAU_InitIc (void)
 {
 	NVIC_PriorityGroupConfig(NVIC_PriorityGroup_4);
 	NVIC_InitTypeDef NVIC_InitStructure;
@@ -251,18 +273,18 @@ void adau_init_ic (void)
 
 	uint8_t* param_data_init = (uint8_t*)malloc(1024 * 4);
 	kgp_sdk_libc::memset(param_data_init, 0, 1024 * 4);
-	adau_transmit(DSP_DATA_ADDRESS, (uint8_t*)Param_Data_IC_1, 1024 * 4);
+	ADAU_PendingTransmit(DSP_DATA_ADDRESS, (uint8_t*)Param_Data_IC_1, 1024 * 4);
 	free(param_data_init);
 
-	adau_transmit(DSP_PROGRAMM_ADDRESS, (uint8_t*)adau_program_parv, 1024 * 5);
-	adau_transmit(DSP_CTRL_ADDRESS, (uint8_t*)R3_HWCONFIGURATION_IC_1_Default, sizeof(R3_HWCONFIGURATION_IC_1_Default));
+	ADAU_PendingTransmit(DSP_PROGRAMM_ADDRESS, (uint8_t*)adau_program_parv, 1024 * 5);
+	ADAU_PendingTransmit(DSP_CTRL_ADDRESS, (uint8_t*)R3_HWCONFIGURATION_IC_1_Default, sizeof(R3_HWCONFIGURATION_IC_1_Default));
 
-	adau_transmit(DSP_SAFELOAD_ADDR0_ADDRESS, (uint8_t*)HWSF_ADDR0, sizeof(HWSF_ADDR0));
+	ADAU_PendingTransmit(DSP_SAFELOAD_ADDR0_ADDRESS, (uint8_t*)HWSF_ADDR0, sizeof(HWSF_ADDR0));
 
 	kgp_sdk_libc::memset(spi_com_buffer, 0, SPI3_DMA_BUFFER_SIZE);
 }
 
-void adau_dma_transmit(uint16_t address, const void* data, uint32_t size)
+void ADAU_DmaTransmit(uint16_t address, const void* data, uint32_t size)
 {
 	GPIO_ResetBits(adau_spi_cs_port, adau_spi_cs);
 
@@ -288,12 +310,12 @@ extern "C" void DMA1_Stream5_IRQHandler()
 
 	if(send_ist)
 	{
-		adau_dma_transmit(DSP_CTRL_ADDRESS, (uint8_t*)HWCONTROL_IST, sizeof(HWCONTROL_IST));
+		ADAU_DmaTransmit(DSP_CTRL_ADDRESS, (uint8_t*)HWCONTROL_IST, sizeof(HWCONTROL_IST));
 		send_ist = false;
 	}
 }
 
-void adau_load_firmware(ADAU_fw_type_t fw_type)
+void ADAU_LoadFirmware(ADAU_fw_type_t fw_type)
 {
 
 }
@@ -312,7 +334,7 @@ void to523(float param_dec , uint8_t* param_hex)
 }
 
 uint8_t converted_impulse_buffer[DSP_FIR_SIZE * 4];
-void dsp_upload_ir (float* cab_data)
+void ADAU_UploadIr (float* cab_data)
 {
 	for(size_t i = 0 ; i < DSP_FIR_SIZE ; i++)
 	{
@@ -321,11 +343,11 @@ void dsp_upload_ir (float* cab_data)
 	NVIC_DisableIRQ(SPI2_IRQn);
 	while(SPI_I2S_GetFlagStatus(adau_com_spi, SPI_I2S_FLAG_BSY) == 1); //wait for SPI complete action
 
-	adau_transmit(DSP_FIR_ADDRESS, (uint8_t*)converted_impulse_buffer, DSP_FIR_SIZE * 4);
+	ADAU_PendingTransmit(DSP_FIR_ADDRESS, (uint8_t*)converted_impulse_buffer, DSP_FIR_SIZE * 4);
 	NVIC_EnableIRQ(SPI2_IRQn);
 }
 
-void sig_reset(bool state)
+void ADAU_SigReset(bool state)
 {
 	if(state)
 		GPIO_ResetBits(DSP_RESET_PORT, DSP_RESET_PIN);
@@ -337,5 +359,5 @@ void sig_invert(uint8_t val)
 {
 	uint8_t buf[] = {0, 0x80, 0, 0};
 	if(val) buf[0] = 0xff;
-	adau_transmit(0x03d7, (uint8_t*)buf, 4);
+	ADAU_PendingTransmit(0x03d7, (uint8_t*)buf, 4);
 }
