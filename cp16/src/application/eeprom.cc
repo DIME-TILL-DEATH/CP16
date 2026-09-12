@@ -3,10 +3,8 @@
 #include <list.h>
 #include "console.h"
 #include "preset.h"
+#include "system.h"
 #include "adau/adau1701.h"
-
-system_parameters_t system_parameters;
-uint8_t bank_pres[2] = { 0, 0 };
 
 constexpr char volume_label[] = FIRMWARE_NAME;
 

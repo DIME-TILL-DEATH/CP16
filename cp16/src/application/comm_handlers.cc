@@ -1,13 +1,15 @@
-#include "adau/adau1701.h"
 #include "console_handlers.h"
 #include "comm_handlers_legacy.h"
 
-#include "appdefs.h"
-
 #include "ff.h"
-#include "eeprom.h"
-#include "periphery/gpio.h"
+
 #include "preset.h"
+#include "system.h"
+#include "eeprom.h"
+
+#include "adau/adau1701.h"
+#include "periphery/gpio.h"
+
 #include "processing/amp_imp.h"
 #include "processing/chorus.h"
 #include "processing/compressor.h"
@@ -22,7 +24,6 @@
 
 #include "tasks/spectrumtask.h"
 #include "tasks/uitask.h"
-
 
 extern ParametricEq parametricEq0;
 extern ParametricEq parametricEq1;

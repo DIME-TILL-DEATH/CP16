@@ -1,6 +1,7 @@
 #include "preset.h"
 
 #include "eeprom.h"
+#include "system.h"
 
 #include "adau/adau1701.h"
 #include "periphery/debug_led.h"

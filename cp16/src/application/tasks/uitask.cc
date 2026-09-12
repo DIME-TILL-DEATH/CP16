@@ -2,27 +2,16 @@
 
 #include "adau/adau1701.h"
 
-#include "AT45DB321.h"
 #include "eeprom.h"
 #include "preset.h"
-
-#include "tasks/usbtask.h"
-
-uint8_t usb_flag = 0;
-extern volatile uint8_t usb_type;
-void start_usb(uint8_t type);
+#include "system.h"
 
 TUITask *UITask;
-
-void start_usb(uint8_t type)
-{
-
-}
 
 TUITask::TUITask()
 	:TTask()
 {
-	queue = new TQueue(8, sizeof(TUICmd));
+	m_queue = new TQueue(8, sizeof(TUICmd));
 }
 
 void TUITask::Code()
@@ -57,30 +46,19 @@ void TUITask::Code()
 
 	while (1)
 	{
-		if(!usb_flag)
+		if(!m_usbDeviceInitiated && TIOTask::isUsbCableConnected())
 		{
-			if(GPIOA->IDR & GPIO_Pin_9)
-			{
-				usb_flag = 1;
+			if(m_usbMode == TUsbTask::mCDC)
+				ConsoleTask->SetIo(&cdc_io);
 
-				if(!usb_type)
-				{
-					ConsoleTask->SetIo(&cdc_io);
-					UsbTask =  new TUsbTask(TUsbTask::mCDC);
-				}
-				else
-				{
-					UsbTask =  new TUsbTask(TUsbTask::mMSC);
-				}
-				UsbTask->Create("USB", 10*configMINIMAL_STACK_SIZE, 0);
-			}
+			UsbTask =  new TUsbTask(m_usbMode);
+			UsbTask->Create("USB", 10*configMINIMAL_STACK_SIZE, 0);
+			m_usbDeviceInitiated = true;
 		}
 		else
 		{
-			if(!(GPIOA->IDR & GPIO_Pin_9))
+			if(!TIOTask::isUsbCableConnected())
 				NVIC_SystemReset();
 		}
 	}
 }
-
-

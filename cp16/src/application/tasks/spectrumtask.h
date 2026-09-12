@@ -21,11 +21,23 @@ public:
 	int8_t cents;
 
 private:
-	void Code() ;
+	size_t guitar_classic_index_table[6];
+	size_t guitar_bass_index_table[6];
+
+	kgp_math::fft fft_0;
+	kgp_math::fft fft_1;
+
+	float Kmes ;            // измеренный индекс отсчета спектра
+	float tone ;
+	float  freq_diff ;
+
+	float ffts_x2_uS , uS_find_tone, note_and_diff_uS ;
+
+	void Code();
 
 	inline void Process()
 	{
-		Resume() ;
+		Resume();
 	}
 
 	void PrintSpertrum(vec* in, size_t N);
@@ -56,18 +68,6 @@ private:
 
 		freq_diff = tone - HalfTone(note);
 	}
-
-	size_t guitar_classic_index_table[6];
-	size_t guitar_bass_index_table[6];
-
-	kgp_math::fft fft_0;
-	kgp_math::fft fft_1;
-
-	float Kmes ;            // измеренный индекс отсчета спектра
-	float tone ;
-	float  freq_diff ;
-
-	float ffts_x2_uS , uS_find_tone, note_and_diff_uS ;
 };
 
 extern TSpectrumTask* SpectrumTask ;

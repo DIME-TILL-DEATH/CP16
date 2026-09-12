@@ -6,12 +6,12 @@ TIOTask *IOTask = nullptr;
 TIOTask::TIOTask() :
 		TTask()
 {
-	queue = new TQueue(8, sizeof(TIOCmd));
+	m_queue = new TQueue(8, sizeof(TIOCmd));
 }
 
 TIOTask::~TIOTask()
 {
-	delete queue;
+	delete m_queue;
 }
 
 void TIOTask::Code()
@@ -22,7 +22,7 @@ void TIOTask::Code()
 	TIOCmd cmd;
 	while(1)
 	{
-		queue->Receive(&cmd, portMAX_DELAY);
+		m_queue->Receive(&cmd, portMAX_DELAY);
 		//------------------------------------------Keys------------------------------------------------
 		switch(cmd.type)
 		{
@@ -33,6 +33,11 @@ void TIOTask::Code()
 			}
 		}
 	}
+}
+
+bool TIOTask::isUsbCableConnected()
+{
+	return (GPIOA->IDR & GPIO_Pin_9);
 }
 //
 //uint8_t drebezg(uint32_t line)

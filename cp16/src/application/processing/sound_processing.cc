@@ -14,6 +14,7 @@
 #include "processing/tremolo.h"
 
 #include "preset.h"
+#include "system.h"
 
 #include "tasks/spectrumtask.h"
 

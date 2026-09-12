@@ -4,10 +4,14 @@
 #include "math.h"
 
 #include "adau/adau1701.h"
-#include "ff.h"
-#include "eeprom.h"
 #include "periphery/gpio.h"
+
+#include "ff.h"
+
+#include "system.h"
 #include "preset.h"
+#include "eeprom.h"
+
 #include "processing/amp_imp.h"
 #include "processing/compressor.h"
 #include "processing/eq.h"

@@ -1,4 +1,3 @@
-
 #define __KLIBC_WRAPS_IMPL__
 
 #include "sdk_port.h"
@@ -20,8 +19,6 @@
 #include "tasks/spectrumtask.h"
 #include "tasks/usbtask.h"
 
-volatile uint8_t usb_type = 0;
-
 int main(void)
 {
 	ADAU_InitResetPin();
@@ -34,11 +31,6 @@ int main(void)
 
 	HW_GpioInit();
 	HW_ExtiInit();
-
-	if(!(GPIOA->IDR & GPIO_Pin_9))
-		usb_type = 0;
-	else
-		usb_type = 1;
 
 	PRESET_Init();
 
@@ -63,6 +55,11 @@ int main(void)
 	ConsoleTask->Create("CONSOLE", 30*configMINIMAL_STACK_SIZE, 1) ;
 	ConsoleTask->SetIo(&bt_io);
 	ConsoleTask->SetNoSyncMode();
+
+	if(TIOTask::isUsbCableConnected())
+		UITask->setUsbMode(TUsbTask::mode_t::mMSC);
+	else
+		UITask->setUsbMode(TUsbTask::mode_t::mCDC);
 
 	TScheduler::StartScheduler();
 }

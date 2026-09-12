@@ -3,11 +3,13 @@
 
 #include "appdefs.h"
 
+#include "tasks/usbtask.h"
+#include "tasks/iotask.h"
+
 class TUITask : public TTask
 {
 public:
-  TUITask();
-
+	TUITask();
 
 	typedef enum{
 
@@ -21,23 +23,14 @@ public:
   		};
   	}TUICmd;
 
-  inline void Give()
-     {
-        sem-> Give () ;
-     }
-  inline void GiveFromISR()
-    {
-       BaseType_t HigherPriorityTaskWoken ;
-       sem-> GiveFromISR ( &HigherPriorityTaskWoken) ;
-       if ( HigherPriorityTaskWoken )
-    	   TScheduler::Yeld();
-    }
+  	void setUsbMode(TUsbTask::mode_t mode) { m_usbMode = mode; };
 
-  private:
-	void Code() ;
+private:
+  	TQueue *m_queue{nullptr};
+  	bool m_usbDeviceInitiated{false};
+  	TUsbTask::mode_t m_usbMode;
 
-	TSemaphore* sem ;
-	bool DispalyAccess ;
+	void Code();
 
 	TQueue::TQueueSendResult Command(TUICmd *cmd)
 	{
@@ -45,24 +38,18 @@ public:
 		{
 			BaseType_t HigherPriorityTaskWoken;
 			TQueue::TQueueSendResult result;
-			result = queue->SendToBackFromISR(cmd, &HigherPriorityTaskWoken);
+			result = m_queue->SendToBackFromISR(cmd, &HigherPriorityTaskWoken);
 			if(HigherPriorityTaskWoken)
 			TScheduler::Yeld();
 			return result;
 		}
 		else
 		{
-			return queue->SendToBack(cmd, 0);
+			return m_queue->SendToBack(cmd, 0);
 		}
 	}
-
-	TQueue *queue;
-
 };
 
 extern TUITask* UITask;
-
-
-
 
 #endif /*__UITASK_H__*/

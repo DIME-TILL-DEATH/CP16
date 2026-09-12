@@ -34,8 +34,12 @@ public:
 		Command(&cmd);
 	};
 
+	static bool isUsbCableConnected();
+
 
 private:
+	TQueue *m_queue;
+
 	void Code() override;
 
 	TQueue::TQueueSendResult Command(TIOCmd *cmd)
@@ -44,18 +48,16 @@ private:
 		{
 			BaseType_t HigherPriorityTaskWoken;
 			TQueue::TQueueSendResult result;
-			result = queue->SendToBackFromISR(cmd, &HigherPriorityTaskWoken);
+			result = m_queue->SendToBackFromISR(cmd, &HigherPriorityTaskWoken);
 			if(HigherPriorityTaskWoken)
 				TScheduler::Yeld();
 			return result;
 		}
 		else
 		{
-			return queue->SendToBack(cmd, 0);
+			return m_queue->SendToBack(cmd, 0);
 		}
 	}
-
-	TQueue *queue;
 };
 
 extern TIOTask *IOTask;
