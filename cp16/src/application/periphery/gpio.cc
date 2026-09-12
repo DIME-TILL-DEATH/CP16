@@ -2,6 +2,8 @@
 
 #include "eeprom.h"
 
+#include "tasks/iotask.h"
+
 //-----------------------------------------------------------------
 void HW_GpioInit(void)
 {
@@ -103,12 +105,6 @@ void HW_ExtiInit()
 
 void pinInterrupt()
 {
-	static volatile bool fst = true;
-	if(fst) {
-		fst = false;
-		return;
-	}
-
 	BaseType_t  HigherPriorityTaskWoken;
 
 #ifdef __LA3_MOD__
@@ -121,7 +117,7 @@ void pinInterrupt()
 	}
 	else
 	{
-		char cmd[] = "la3map use 0\r\n";;
+		char cmd[] = "la3map use 0\r\n";
 		for (size_t i = 0; i<15; i++)
 				ConsoleTask->WriteToInputBuffFromISR(cmd + i ,&HigherPriorityTaskWoken);
 	}
@@ -137,6 +133,12 @@ void pinInterrupt()
 		ConsoleTask->WriteToInputBuffFromISR(cmd + i ,&HigherPriorityTaskWoken);
 #endif
 	portYIELD_FROM_ISR(HigherPriorityTaskWoken);
+
+	// TODO debounce timer
+	TSwEvents swEvent;
+	swEvent.bank = (~((GPIOB->IDR & 0xc00) >> 10)) & 0x3;
+	swEvent.preset = (~(GPIOB->IDR & 0x3)) & 0x3;
+	IOTask->swEvent(swEvent);
 }
 
 extern "C" void EXTI0_IRQHandler()

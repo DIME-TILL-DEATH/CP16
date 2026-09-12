@@ -1,12 +1,5 @@
-/*
- * preset.h
- *
- *  Created on: Oct 28, 2024
- *      Author: dime
- */
-
-#ifndef SRC_APPLICATION_PRESET_H_
-#define SRC_APPLICATION_PRESET_H_
+#ifndef _PRESET_H_
+#define _PRESET_H_
 
 #include "processing/sound_processing.h"
 
@@ -234,9 +227,17 @@ typedef struct
 extern char current_preset_name[PRESET_NAME_LENGTH];
 extern ir_path_data_t current_ir_link;
 extern preset_data_t current_preset;
+extern float cab_data[];
 
-void PRESET_init();
-void preset_from_legacy(preset_data_t* dst_preset, const preset_data_legacy_t* src_preset);
-void legacy_from_preset(preset_data_legacy_t* dst_preset, const preset_data_t* src_preset);
+extern volatile uint8_t rev_en;
+extern volatile uint8_t rev_en1;
 
-#endif /* SRC_APPLICATION_PRESET_H_ */
+void PRESET_Init();
+void PRESET_ModernFromLegacy(preset_data_t* dst_preset, const preset_data_legacy_t* src_preset);
+void PRESET_LegacyFromModern(preset_data_legacy_t* dst_preset, const preset_data_t* src_preset);
+void PRESET_Change();
+void PRESET_SetDspParameters(void);
+bool PRESET_ActivateIr(const std::emb_string& irFilePath);
+void PRESET_CleanCabData();
+
+#endif /* _PRESET_H_ */

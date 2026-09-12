@@ -1,20 +1,35 @@
-/*
- * preset.cc
- *
- *  Created on: Oct 28, 2024
- *      Author: dime
- */
-
 #include "preset.h"
 
+#include "eeprom.h"
+
+#include "adau/adau1701.h"
+#include "periphery/debug_led.h"
+
+#include "processing/sound_processing.h"
 #include "processing/eq.h"
+#include "processing/fades.h"
+#include "processing/amp_imp.h"
+#include "processing/chorus.h"
+#include "processing/compressor.h"
+#include "processing/delay.h"
+#include "processing/eq.h"
+#include "processing/fades.h"
+#include "processing/filters.h"
+#include "processing/phaser.h"
+#include "processing/sound_processing.h"
+#include "processing/tremolo.h"
+
+#include "tasks/uitask.h"
+
+float __CCM_BSS__ cab_data[1024];
+char __CCM_BSS__ loadedCab[256];
 
 char current_preset_name[PRESET_NAME_LENGTH];
 preset_data_legacy_t __CCM_BSS__ default_legacy_preset;
 preset_data_t __CCM_BSS__ current_preset;
 ir_path_data_t current_ir_link;
 
-void PRESET_init()
+void PRESET_Init()
 {
 	kgp_sdk_libc::memset(&default_legacy_preset, 0, sizeof(preset_data_legacy_t));
 
@@ -34,7 +49,8 @@ void PRESET_init()
 	default_legacy_preset.preamp_volume = 25;
 }
 
-void preset_from_legacy(preset_data_t *dst_preset, const preset_data_legacy_t *src_preset) {
+void PRESET_ModernFromLegacy(preset_data_t *dst_preset, const preset_data_legacy_t *src_preset)
+{
 
 	kgp_sdk_libc::memset(dst_preset, 0, sizeof(preset_data_t));
 
@@ -129,7 +145,7 @@ void preset_from_legacy(preset_data_t *dst_preset, const preset_data_legacy_t *s
 	dst_preset->reverb.volume = src_preset->early_volume;
 }
 
-void legacy_from_preset(preset_data_legacy_t *dst_preset, const preset_data_t *src_preset)
+void PRESET_LegacyFromModern(preset_data_legacy_t *dst_preset, const preset_data_t *src_preset)
 {
 	dst_preset->preset_volume = src_preset->volume;
 
@@ -172,4 +188,122 @@ void legacy_from_preset(preset_data_legacy_t *dst_preset, const preset_data_t *s
 	dst_preset->early_on = src_preset->reverb.on;
 	dst_preset->early_type = src_preset->reverb.type;
 	dst_preset->early_volume = src_preset->reverb.volume;
+}
+
+void PRESET_Change(void)
+{
+
+	//TODO: fade by ADAU,
+	// Register 0x081C(2076), D4 - ADM, mute SC, D3 - DAM, mute DAC, active low , "1" -transmit signals
+	fade_out();
+	while (!is_fade_complete());
+
+	kgp_sdk_libc::memset(current_preset_name, 0, PRESET_NAME_LENGTH);
+
+	save_data_t load_data;
+
+	EEPROM_LoadPreset(bank_pres[0], bank_pres[1], load_data, current_ir_link);
+	kgp_sdk_libc::memcpy(&current_preset, &load_data.parametersData, sizeof(preset_data_t));
+	kgp_sdk_libc::memcpy(current_preset_name, load_data.name, PRESET_NAME_LENGTH);
+
+	ir_path_data_t link_data;
+	EEPROM_GetPresetCabPath(bank_pres[0], bank_pres[1], link_data);
+	PRESET_ActivateIr(link_data.irLinkPath + "/" + link_data.irFileName);
+	PRESET_SetDspParameters();
+	fade_in();
+}
+
+extern ParametricEq parametricEq0;
+extern ParametricEq parametricEq1;
+void PRESET_SetDspParameters()
+{
+	if (!current_preset.preamp.volume)
+		current_preset.preamp.volume = 13;
+	if (!current_preset.power_amp.slave)
+		current_preset.power_amp.slave = 31;
+	if (!current_preset.compressor.sustain)
+		current_preset.compressor.sustain = 15;
+	if (!current_preset.compressor.volume)
+		current_preset.compressor.volume = 15;
+
+	processing_params.preset_volume = powf(current_preset.volume, 2.0f) * (1.0f / powf(31.0f, 2.0f));
+	processing_params.ir_send_volume = powf(current_preset.ir_send_level, 2.0f) * (1.0f / powf(31.0f, 2.0f));
+
+	gate_par(current_preset.gate.threshold << 8);
+	gate_par(1 | (current_preset.gate.decay << 8));
+
+	comp_par(0 | (current_preset.compressor.sustain << 8));
+	comp_par(2 | (current_preset.compressor.volume << 8));
+
+	processing_params.pream_vol = powf(current_preset.preamp.volume, 2.0f)* (1.0f / powf(31.0f, 2.0f));
+	preamp_param(PREAMP_LOW, current_preset.preamp.low);
+	preamp_param(PREAMP_MID, current_preset.preamp.mid);
+	preamp_param(PREAMP_HIGH, current_preset.preamp.high);
+
+	processing_params.amp_vol = powf(current_preset.power_amp.volume, 2.0f)* (10.0f / powf(31.0f, 2.0f)) + 1.0f;
+	processing_params.amp_slave = powf(current_preset.power_amp.slave, 4.0f)* (0.99f / powf(31.0f, 4.0f)) + 0.01f;
+	pa_update_coefficients(current_preset.power_amp.type);
+	set_shelf(current_preset.power_amp.presence_vol * (31.0f / 31.0f));
+
+	parametricEq0.recalcCoefficients();
+	parametricEq1.recalcCoefficients();
+
+	TREMOLO_set_par(TREMOLO_DEPTH, current_preset.tremolo.depth);
+	TREMOLO_set_par(TREMOLO_RATE, current_preset.tremolo.rate);
+	TREMOLO_set_par(TREMOLO_FORM, current_preset.tremolo.form);
+
+	CHORUS_set_par(CHORUS_MIX, current_preset.chorus.mix);
+	CHORUS_set_par(CHORUS_RATE, current_preset.chorus.rate);
+	CHORUS_set_par(CHORUS_WIDTH, current_preset.chorus.width);
+	CHORUS_set_par(CHORUS_HPF, current_preset.chorus.hpf);
+
+	PHASER_set_par(PHASER_MIX, current_preset.phaser.mix);
+	PHASER_set_par(PHASER_FEEDBACK, current_preset.phaser.feedback);
+	PHASER_set_par(PHASER_RATE, current_preset.phaser.rate);
+	PHASER_set_par(PHASER_WIDTH, current_preset.phaser.width);
+	PHASER_set_par(PHASER_CENTER, current_preset.phaser.center);
+	PHASER_set_par(PHASER_STAGES, current_preset.phaser.stages);
+
+	DELAY_set_par(DELAY_TIME, current_preset.delay.time);
+	DELAY_set_par(DELAY_MIX, current_preset.delay.mix);
+	DELAY_set_par(DELAY_FEEDBACK, current_preset.delay.feedback);
+	DELAY_set_par(DELAY_HPF, current_preset.delay.hpf);
+	DELAY_set_par(DELAY_LPF, current_preset.delay.lpf);
+
+	processing_params.ear_vol = current_preset.reverb.volume * (1.0 / 31.0);
+
+	for(int i=0; i<MAX_PROCESSING_STAGES; i++){
+		DSP_set_module_to_processing_stage((DSP_module_type_t)current_preset.modules_order[i], i);
+	}
+
+	DSP_config_reverb_section((DSP_module_type_t)current_preset.reverb_config[0], (DSP_module_type_t)current_preset.reverb_config[1]);
+}
+
+bool PRESET_ActivateIr(const emb_string &irFilePath)
+{
+	emb_string err_msg;
+	PRESET_CleanCabData();
+	if(EEPROM_LoadIr(cab_data, irFilePath, err_msg) != true)
+	{
+		processing_params.impulse_avaliable = 0;
+		HW_LedPulseConfig(1);
+
+		kgp_sdk_libc::memset(loadedCab, 0, 256); // debug info
+		return false;
+	}
+	else
+	{
+		ADAU_UploadIr(cab_data);
+		processing_params.impulse_avaliable = 1;
+		HW_LedPulseConfig(0);
+
+		kgp_sdk_libc::memcpy(loadedCab, irFilePath.c_str(), sizeof(irFilePath));
+		return true;
+	}
+}
+
+void PRESET_CleanCabData()
+{
+	for (int i = 0; i < DSP_FIR_SIZE; i++)
+		cab_data[i] = 0;
 }

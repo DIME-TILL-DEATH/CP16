@@ -7,16 +7,21 @@
 
 #include "ff.h"
 #include "bt.h"
+#include "eeprom.h"
+#include "processing/sound_processing.h"
+#include "preset.h"
 
 #include "AT45DB321.h"
 #include "adau/adau1701.h"
 #include "periphery/debug_led.h"
 
 #include "tasks/uitask.h"
+#include "tasks/iotask.h"
 #include "tasks/spectrumtask.h"
 #include "tasks/usbtask.h"
 
 volatile uint8_t usb_type = 0;
+
 int main(void)
 {
 	ADAU_InitResetPin();
@@ -35,32 +40,33 @@ int main(void)
 	else
 		usb_type = 1;
 
+	PRESET_Init();
+
+	DSP_init();
+	EEPROM_FolderInit();
+
+	ADAU_InitIc();
+
+	delay_nop(0xffff);
+
 	UITask = new TUITask() ;
-	UITask->Create("CS", 20*configMINIMAL_STACK_SIZE , 0);
+	UITask->Create("UI", 20*configMINIMAL_STACK_SIZE , 0);
+
+	IOTask = new TIOTask() ;
+	IOTask->Create("IO", 10*configMINIMAL_STACK_SIZE , 0);
 
 	SpectrumTask = new TSpectrumTask();
-	SpectrumTask->Create("STR", 20*configMINIMAL_STACK_SIZE, 0);
+	SpectrumTask->Create("SPECTRUM", 20*configMINIMAL_STACK_SIZE, 0);
 
 	//sudo rfcomm connect rfcomm1 98:D3:33:80:D1:1E
 	ConsoleTask = new TConsoleTask(256) ;
-	ConsoleTask->Create("CON", 30*configMINIMAL_STACK_SIZE, 1) ;
+	ConsoleTask->Create("CONSOLE", 30*configMINIMAL_STACK_SIZE, 1) ;
 	ConsoleTask->SetIo(&bt_io);
 	ConsoleTask->SetNoSyncMode();
 
 	TScheduler::StartScheduler();
 }
 //---------------------------------------------------------------------------
-void start_usb(uint8_t type){
-	if(!type)
-	{
-		ConsoleTask->SetIo(&cdc_io);
-		UsbTask =  new TUsbTask(TUsbTask::mCDC);
-	}
-	else
-	{
-		UsbTask =  new TUsbTask(TUsbTask::mMSC);
-	}
-	UsbTask->Create("USB", 10*configMINIMAL_STACK_SIZE, 0);
-}
+
 
 

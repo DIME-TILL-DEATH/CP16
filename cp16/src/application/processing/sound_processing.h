@@ -1,12 +1,5 @@
-/*
- * sound_processing.h
- *
- *  Created on: Oct 16, 2024
- *      Author: dime
- */
-
-#ifndef SRC_APPLICATION_PROCESSING_SOUND_PROCESSING_H_
-#define SRC_APPLICATION_PROCESSING_SOUND_PROCESSING_H_
+#ifndef _SOUND_PROCESSING_H_
+#define _SOUND_PROCESSING_H_
 
 #include "appdefs.h"
 

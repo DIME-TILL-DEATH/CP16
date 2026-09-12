@@ -1,18 +1,11 @@
-#include "appdefs.h"
 #include "eeprom.h"
-#include "ff.h"
-#include "console.h"
 
-#include "preset.h"
 #include <list.h>
+#include "console.h"
+#include "preset.h"
 #include "adau/adau1701.h"
 
-float __CCM_BSS__ cab_data[1024];
-
 system_parameters_t system_parameters;
-
-uint8_t dir_use[10];
-
 uint8_t bank_pres[2] = { 0, 0 };
 
 constexpr char volume_label[] = FIRMWARE_NAME;
@@ -27,11 +20,6 @@ float convertToFloat(uint8_t *in) {
 	d = d / 256;
 	out = d / 8388607.0f;
 	return out;
-}
-
-void cleanCabData() {
-	for (int i = 0; i < DSP_FIR_SIZE; i++)
-		cab_data[i] = 0;
 }
 
 void init_file_info(FILINFO &fileInfo) {
@@ -49,7 +37,7 @@ void free_file_info(FILINFO &fileInfo) {
 #endif
 }
 
-void EEPROM_folderInit(void) {
+void EEPROM_FolderInit(void) {
 	FRESULT res;
 	DIR dir;
 	FATFS fs;
@@ -114,10 +102,6 @@ void EEPROM_folderInit(void) {
 			z -= 1;
 			f_closedir(&dir);
 		}
-		if (z)
-			dir_use[i] = 1;
-		else
-			dir_use[i] = 0;
 	}
 
 	res = f_open(&file, "/system.pan", FA_READ | FA_WRITE | FA_OPEN_ALWAYS);
@@ -139,7 +123,7 @@ void EEPROM_folderInit(void) {
 	f_mount(0, "0:", 0);
 }
 
-void EEPROM_saveSys(void) {
+void EEPROM_SaveSys(void) {
 	FATFS fs;
 	FIL file;
 	UINT bytes_written;
@@ -147,11 +131,30 @@ void EEPROM_saveSys(void) {
 	f_mount(&fs, "0:", 1);
 	f_open(&file, "/system.pan", FA_WRITE);
 	f_lseek(&file, seek);
-	f_write(&file, &system_parameters, sizeof(system_parameters),
-			&bytes_written);
+	f_write(&file, &system_parameters, sizeof(system_parameters), &bytes_written);
 	f_sync(&file);
 	f_close(&file);
 	f_mount(0, "0:", 0);
+}
+
+void EEPROM_UpdateFirmwareString()
+{
+	const char ver[] = FIRMWARE_VER;
+	const char dev[] = FIRMWARE_NAME;
+	char version_string[FIRMWARE_STRING_SIZE] = { 0 };
+
+	kgp_sdk_libc::strcpy(version_string, dev);
+	version_string[kgp_sdk_libc::strlen(dev)] = '.';
+	kgp_sdk_libc::strcpy(version_string + kgp_sdk_libc::strlen(dev) + 1, ver);
+
+	if (kgp_sdk_libc::strcmp(version_string, system_parameters.firmware_version))
+	{
+		system_parameters.eol_symb = '\n';
+		kgp_sdk_libc::memset(system_parameters.firmware_version, 0, FIRMWARE_STRING_SIZE);
+		kgp_sdk_libc::strcpy(system_parameters.firmware_version, version_string);
+
+		EEPROM_SaveSys();
+	}
 }
 
 static inline bool dir_get_wav(const emb_string &dir_name,
@@ -209,7 +212,7 @@ static inline bool dir_get_wav(const emb_string &dir_name,
 	return result;
 }
 
-bool console_out_currnt_cab(std::emb_string &err_msg, TReadLine *rl) {
+bool EEPROM_ConsoleOutCurrentCab(std::emb_string &err_msg, TReadLine *rl) {
 	bool result = false;
 
 	FATFS fs;
@@ -269,24 +272,25 @@ bool console_out_currnt_cab(std::emb_string &err_msg, TReadLine *rl) {
 	return result;
 }
 
-bool console_fs_format(std::emb_string &err_msg, TReadLine *rl) {
+FRESULT EEPROM_FsFormat()
+{
 	FRESULT res;
 	FATFS fs;
 	if ((res = f_mount(&fs, "0:", 1)) == FR_OK) {
-		if ((res = f_mkfs("0:", 0, 0)) == FR_OK) {
+		if ((res = f_mkfs("0:", 0, 0)) == FR_OK)
+		{
 			string tmp = volume_label;
 			tmp.erase(std::remove(tmp.begin(), tmp.end(), '.'), tmp.end());
 
-			if ((res = f_setlabel(tmp.c_str())) == FR_OK)
-				if ((res = f_mount(0, "0:", 1)) == FR_OK) {
-				};
+			if((res = f_setlabel(tmp.c_str())) == FR_OK)
+				res = f_mount(0, "0:", 1);
 		}
 	}
-	msg_console("%s\n", f_err2str(res));
-	return res == FR_OK;
+	return res;
 }
 
-bool EEPROM_delete_file(const char *file_name) {
+bool EEPROM_DeleteFile(const char *file_name)
+{
 	FRESULT res;
 	FATFS fs;
 	if ((res = f_mount(&fs, "0:", 1)) == FR_OK) {
@@ -296,8 +300,8 @@ bool EEPROM_delete_file(const char *file_name) {
 	return res == FR_OK;
 }
 
-bool EEPROM_console_write_file(std::emb_string &err_msg, TReadLine *rl,
-		const char *file_name) {
+bool EEPROM_ConsoleWriteFile(std::emb_string &err_msg, TReadLine *rl, const char *file_name)
+{
 	constexpr size_t chunk_buff_size = 2048;
 	char *chunk = new char[chunk_buff_size];
 	if (!chunk) {
@@ -376,7 +380,7 @@ bool EEPROM_console_write_file(std::emb_string &err_msg, TReadLine *rl,
 	return res == FR_OK;
 }
 
-void EEPROM_loadPreset(uint8_t bank, uint8_t preset, save_data_t &loaded_data,
+void EEPROM_LoadPreset(uint8_t bank, uint8_t preset, save_data_t &loaded_data,
 		ir_path_data_t &ir_link) {
 	FATFS fs;
 
@@ -403,14 +407,14 @@ void EEPROM_loadPreset(uint8_t bank, uint8_t preset, save_data_t &loaded_data,
 
 		preset_data_legacy_t *convert_struct =
 				(preset_data_legacy_t*) &legacy_preset_data;
-		preset_from_legacy(&loaded_data.parametersData, convert_struct);
+		PRESET_ModernFromLegacy(&loaded_data.parametersData, convert_struct);
 
 		kgp_sdk_libc::memset(loaded_data.name, 0, PRESET_NAME_LENGTH);
 	} else {
 		f_read(&file, &loaded_data, sizeof(save_data_t), &f_size);
 	}
 
-	if (!EEPROM_getPresetIrLink(bank, preset, ir_link)) {
+	if (!EEPROM_GetPresetIrLink(bank, preset, ir_link)) {
 		ir_link.irFileName.clear();
 		ir_link.irLinkPath.clear();
 	}
@@ -419,7 +423,7 @@ void EEPROM_loadPreset(uint8_t bank, uint8_t preset, save_data_t &loaded_data,
 	f_mount(0, "0:", 0);
 }
 
-void EEPROM_savePreset(void) {
+void EEPROM_SavePreset(void) {
 	FATFS fs;
 	FIL file;
 	UINT f_size;
@@ -439,7 +443,7 @@ void EEPROM_savePreset(void) {
 	f_open(&file, file_name.c_str(), FA_WRITE);
 
 	uint8_t legacy_preset_data[128];
-	legacy_from_preset((preset_data_legacy_t*) legacy_preset_data,
+	PRESET_LegacyFromModern((preset_data_legacy_t*) legacy_preset_data,
 			&current_preset);
 
 	f_lseek(&file, seek);
@@ -476,8 +480,8 @@ void EEPROM_savePreset(void) {
 	f_mount(0, "0:", 0);
 }
 
-bool EEPROM_getPresetIrLink(uint8_t bank, uint8_t preset,
-		ir_path_data_t &outIrLink) {
+bool EEPROM_GetPresetIrLink(uint8_t bank, uint8_t preset, ir_path_data_t &outIrLink)
+{
 	FATFS fs;
 	FRESULT res;
 	f_mount(&fs, "0:", 1);
@@ -494,7 +498,8 @@ bool EEPROM_getPresetIrLink(uint8_t bank, uint8_t preset,
 	FIL file;
 	emb_string linkFilePath = dirName + "/" + "ir.lnk";
 	res = f_open(&file, linkFilePath.c_str(), FA_READ);
-	if (res == FR_OK) {
+	if (res == FR_OK)
+	{
 		TCHAR buf[256];
 		ir_path_data_t linkData;
 		res = f_lseek(&file, 0);
@@ -520,17 +525,21 @@ bool EEPROM_getPresetIrLink(uint8_t bank, uint8_t preset,
 	return result;
 }
 
-void EEPROM_getPresetCabPath(uint8_t bank, uint8_t preset,
-		ir_path_data_t &outCabPath) {
-	if (bank == bank_pres[0] && preset == bank_pres[1]) // data in RAM, not on the flash
-			{
-		if (current_ir_link.irFileName != "") {
+void EEPROM_GetPresetCabPath(uint8_t bank, uint8_t preset, ir_path_data_t &outCabPath)
+{
+	if(bank == bank_pres[0] && preset == bank_pres[1]) // data in RAM, not on the flash
+	{
+		if (current_ir_link.irFileName != "")
+		{
 			outCabPath = current_ir_link;
 			return;
 		}
-	} else {
+	}
+	else
+	{
 		ir_path_data_t irLinkData;
-		if (EEPROM_getPresetIrLink(bank, preset, irLinkData)) {
+		if (EEPROM_GetPresetIrLink(bank, preset, irLinkData))
+		{
 			outCabPath = irLinkData;
 			return;
 		}
@@ -571,7 +580,7 @@ void EEPROM_getPresetCabPath(uint8_t bank, uint8_t preset,
 	f_mount(0, "0:", 0);
 }
 
-bool EEPROM_getDirWavNames(const std::emb_string &dirPath,
+bool EEPROM_GetDirWavNames(const std::emb_string &dirPath,
 		list<std::emb_string> &fileNamesList, TReadLine *rl) {
 	FATFS fs;
 	f_mount(&fs, "0:", 1);
@@ -612,7 +621,7 @@ bool EEPROM_getDirWavNames(const std::emb_string &dirPath,
 	return true;
 }
 
-void EEPROM_getCurrentIrInfo(ir_path_data_t &outIrData, int32_t &resultSize) {
+void EEPROM_GetCurrentIrInfo(ir_path_data_t &outIrData, int32_t &resultSize) {
 	FATFS fs;
 	f_mount(&fs, "0:", 1);
 
@@ -660,7 +669,7 @@ void EEPROM_getCurrentIrInfo(ir_path_data_t &outIrData, int32_t &resultSize) {
 	}
 }
 
-bool EEPROM_loadIr(float *cabData, const std::emb_string &irFilePath,
+bool EEPROM_LoadIr(float *cabData, const std::emb_string &irFilePath,
 		std::emb_string &err_msg) {
 	FATFS fs;
 	FIL file;
@@ -739,73 +748,7 @@ bool EEPROM_loadIr(float *cabData, const std::emb_string &irFilePath,
 }
 
 //-----------------------------FILE MANAGEMENT-------------------------------------------------
-void delete_current_cab(std::emb_string &err_msg, TReadLine *rl) {
-	FATFS fs;
-	FRESULT res;
-
-	f_mount(&fs, "0:", 1);
-	emb_string dir_name;
-	emb_string file_name;
-	dir_name = "/Bank_";
-	dir_name += (size_t) bank_pres[0];
-	;
-	dir_name += "/Preset_";
-	dir_name += (size_t) bank_pres[1];
-
-	// load WAV file
-	FILINFO fno;
-	DIR dir;
-	char *fn; /* This function assumes non-Unicode configuration */
-#if _USE_LFN
-	const size_t sz = _MAX_LFN + 1;
-	char *lfn = new char[sz]; /* Buffer to store the LFN */
-	fno.lfname = lfn;
-	fno.lfsize = sz;
-#endif
-
-	res = f_opendir(&dir, dir_name.c_str()); /* Open the directory */
-	if (res == FR_OK) {
-		for (;;) {
-			res = f_readdir(&dir, &fno); /* Read a directory item */
-			if (res != FR_OK || fno.fname[0] == 0) {
-				err_msg = "no *.wav file in the dir";
-				break; /* Break on error or end of dir */
-			}
-
-#if _USE_LFN
-			fn = *fno.lfname ? fno.lfname : fno.fname;
-#else
-		                     fn = fno.fname;
-		                 #endif
-			if (fno.fattrib & AM_DIR)
-				continue;
-			else { /* It is a directory */
-				emb_string fn_name = fn;
-				reverse(fn_name.begin(), fn_name.end());
-				emb_string tmp = "vaw.";
-				if (fn_name.find(tmp) == 0) {
-					fn_name = dir_name;
-					fn_name += "/";
-					fn_name += fn;
-
-					f_unlink(fn_name.c_str());
-				}
-
-			}
-		}
-		f_closedir(&dir);
-	}
-	f_mount(0, "0:", 0);
-}
-
-static inline void dir_remove_wavs_raw(const emb_string &dir_name) {
-	emb_string wav_to_delete;
-	while (dir_get_wav(dir_name, wav_to_delete)) {
-		f_unlink((dir_name + "/" + wav_to_delete).c_str());
-	}
-}
-
-bool EEPROM_copyFile(emb_string &errMsg, const emb_string &srcPath,
+bool EEPROM_CopyFile(emb_string &errMsg, const emb_string &srcPath,
 		const emb_string &dstPath) {
 	FATFS fs;
 	FRESULT res;
@@ -848,11 +791,3 @@ bool EEPROM_copyFile(emb_string &errMsg, const emb_string &srcPath,
 	f_mount(0, "0:", 0);
 	return true;
 }
-
-void console_dir_remove_wavs(const emb_string &dir_name) {
-	FATFS fs;
-	f_mount(&fs, "0:", 1);
-	dir_remove_wavs_raw(dir_name);
-	f_mount(0, "0:", 0);
-}
-

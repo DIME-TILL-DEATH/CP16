@@ -11,7 +11,7 @@
 
 #include "console.h"
 
-TUsbTask* UsbTask ;
+TUsbTask* UsbTask = nullptr;
 //------------------------------------------------------------------------------
 TUsbTask::TUsbTask (mode_t val) : TTask()
 	   {
@@ -76,12 +76,6 @@ extern "C" uint16_t CDC_Recv (uint8_t* buf, uint32_t len)
 		   return USBD_OK ;
 	return USBD_OK ;
 }
-
-
-
-
-
-
 
 int cdc_send_char( const int c )
 {

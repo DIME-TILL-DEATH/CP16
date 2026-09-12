@@ -1,14 +1,7 @@
-/*
- * eq.h
- *
- *  Created on: Jan 17, 2025
- *      Author: dime
- */
+#ifndef _PROCESSING_EQ_H_
+#define _PROCESSING_EQ_H_
 
-#ifndef SRC_APPLICATION_PROCESSING_EQ_H_
-#define SRC_APPLICATION_PROCESSING_EQ_H_
-
-#include "../processing/simple_filter.h"
+#include "processing/simple_filter.h"
 #include "appdefs.h"
 #include "preset.h"
 

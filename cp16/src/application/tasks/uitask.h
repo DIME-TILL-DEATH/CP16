@@ -6,7 +6,21 @@
 class TUITask : public TTask
 {
 public:
-  TUITask () ;
+  TUITask();
+
+
+	typedef enum{
+
+	}TUICmdType;
+
+  	typedef struct{
+  		TUICmdType type;
+
+  		union{
+
+  		};
+  	}TUICmd;
+
   inline void Give()
      {
         sem-> Give () ;
@@ -19,46 +33,36 @@ public:
     	   TScheduler::Yeld();
     }
 
-  inline void DisplayAccess( bool val )
-  {
-    DispalyAccess = val ;
-    if ( val )
-       Give();
-  }
-
-  inline bool DisplayAccess()
-  {
-    return DispalyAccess ;
-  }
-
-
   private:
-     void Code() ;
+	void Code() ;
 
-     TSemaphore* sem ;
-     bool DispalyAccess ;
+	TSemaphore* sem ;
+	bool DispalyAccess ;
+
+	TQueue::TQueueSendResult Command(TUICmd *cmd)
+	{
+		if(cortex_isr_num())
+		{
+			BaseType_t HigherPriorityTaskWoken;
+			TQueue::TQueueSendResult result;
+			result = queue->SendToBackFromISR(cmd, &HigherPriorityTaskWoken);
+			if(HigherPriorityTaskWoken)
+			TScheduler::Yeld();
+			return result;
+		}
+		else
+		{
+			return queue->SendToBack(cmd, 0);
+		}
+	}
+
+	TQueue *queue;
 
 };
 
+extern TUITask* UITask;
 
-void preset_change(void);
-void set_parameters(void);
-bool CS_activateIr(const std::emb_string& irFilePath);
 
-extern uint8_t ind_en;
 
-extern TUITask* UITask ;
 
-extern char loadedCab[256];
-
-extern uint8_t m1_up[];
-extern uint8_t m1_up1[];
-
-extern volatile uint8_t rev_en;
-extern volatile uint8_t rev_en1;
-extern const char ver[];
-extern const char dev[];
-
-extern bool sw4_state ;
-
-#endif /*__CS_H__*/
+#endif /*__UITASK_H__*/

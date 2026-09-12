@@ -1,21 +1,21 @@
-#include "../processing/sound_processing.h"
+#include "sound_processing.h"
 
-#include "../adau/adau1701.h"
-#include "../processing/amp_imp.h"
-#include "../processing/chorus.h"
-#include "../processing/compressor.h"
-#include "../processing/delay.h"
-#include "../processing/eq.h"
-#include "../processing/fades.h"
-#include "../processing/filters.h"
-#include "../processing/phaser.h"
-#include "../processing/reverb.h"
-#include "../processing/tremolo.h"
-#include "../tasks/spectrumtask.h"
-#include "amp_imp.h"
+#include "adau/adau1701.h"
+
+#include "processing/amp_imp.h"
+#include "processing/chorus.h"
+#include "processing/compressor.h"
+#include "processing/delay.h"
+#include "processing/eq.h"
+#include "processing/fades.h"
+#include "processing/filters.h"
+#include "processing/phaser.h"
+#include "processing/reverb.h"
+#include "processing/tremolo.h"
+
 #include "preset.h"
 
-
+#include "tasks/spectrumtask.h"
 
 bool consoleBusy = false;
 

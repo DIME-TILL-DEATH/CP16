@@ -55,6 +55,7 @@ static void amtid_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t
 
 static void amtver_command_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count)
 {
+	const char ver[] = FIRMWARE_VER;
 	msg_console("%s\r%s\n", args[0], ver);
 	msg_console("END\n");
 }
@@ -66,8 +67,8 @@ static void preset_list_command_handler(TReadLine *rl, TReadLine::const_symbol_t
 		for (int p = 0; p < 4; p++) {
 			save_data_t load_data;
 			ir_path_data_t link_data;
-			EEPROM_loadPreset(b, p, load_data, link_data);
-			EEPROM_getPresetCabPath(b, p, link_data);
+			EEPROM_LoadPreset(b, p, load_data, link_data);
+			EEPROM_GetPresetCabPath(b, p, link_data);
 			msg_console("\r%s|0%d|%s", link_data.irFileName.c_str(), load_data.parametersData.cab_sim_on, load_data.name);
 		}
 	msg_console("\n");
@@ -85,7 +86,7 @@ static void get_mode_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_pt
 
 		i2hex(system_parameters.output_mode, hex);
 		msg_console("%s\r%s\n", args[0], hex);
-		EEPROM_saveSys();
+		EEPROM_SaveSys();
 	}
 }
 
@@ -133,7 +134,7 @@ static void mconfig_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr
 			}
 			consoleBusy = false;
 		}
-		set_parameters();
+		PRESET_SetDspParameters();
 	}
 	msg_console("\r");
 	char hex[3] = { 0, 0, 0 };
@@ -182,7 +183,7 @@ static void rvconfig_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_pt
 			}
 			consoleBusy = false;
 		}
-		set_parameters();
+		PRESET_SetDspParameters();
 	}
 	msg_console("\r");
 	char hex[3] = { 0, 0, 0 };
@@ -239,7 +240,7 @@ static void state_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t
 				kgp_sdk_libc::memcpy(&current_preset, wrBuffer, sizeof(preset_data_t));
 			}
 		}
-		set_parameters();
+		PRESET_SetDspParameters();
 		consoleBusy = false;
 	}
 	msg_console("\r");
@@ -257,11 +258,13 @@ static void preset_change_comm_handler(TReadLine *rl, TReadLine::const_symbol_ty
 {
 	char *end;
 
-	if (count > 1) {
+	if (count > 1)
+	{
 		uint32_t val = kgp_sdk_libc::strtol(args[1], &end, 16);
-		if (end != args[1]) {
+		if (end != args[1])
+		{
 			decode_preset(bank_pres, val);
-			preset_change();
+			PRESET_Change();
 			TTask::Delay(50);
 			msg_console("pc %d%d\rEND\n", bank_pres[0], bank_pres[1]);
 			return;
@@ -272,7 +275,7 @@ static void preset_change_comm_handler(TReadLine *rl, TReadLine::const_symbol_ty
 
 static void save_pres_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count) {
 	msg_console("%s\r\n", args[0]);
-	EEPROM_savePreset();
+	EEPROM_SavePreset();
 	msg_console("END\n");
 }
 
@@ -288,7 +291,7 @@ static void ls_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *a
 	std::emb_string dirPath(args[1]);
 	list<std::emb_string> fileNamesList;
 
-	if (EEPROM_getDirWavNames(dirPath, fileNamesList, rl)) {
+	if (EEPROM_GetDirWavNames(dirPath, fileNamesList, rl)) {
 		if (!fileNamesList.empty()) {
 			for (auto it = fileNamesList.begin(); it != fileNamesList.end();
 					++it) {
@@ -318,7 +321,7 @@ static void ir_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *a
 	{
 		ir_path_data_t irPathData;
 		int32_t irSize;
-		EEPROM_getCurrentIrInfo(irPathData, irSize);
+		EEPROM_GetCurrentIrInfo(irPathData, irSize);
 		msg_console("info\r%s\r%s\r%d\n", irPathData.irLinkPath.c_str(), irPathData.irFileName.c_str(), irSize);
 	}
 
@@ -332,7 +335,7 @@ static void ir_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *a
 
 		emb_string irFilePath = current_ir_link.irLinkPath + "/"
 				+ current_ir_link.irFileName;
-		bool res = CS_activateIr(irFilePath);
+		bool res = PRESET_ActivateIr(irFilePath);
 		consoleBusy = false;
 
 		if (res)
@@ -349,7 +352,7 @@ static void ir_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *a
 		int imp_count = 0;
 		uint8_t convBuff[3] = { 0, 0, 0 };
 
-		cleanCabData();
+		PRESET_CleanCabData();
 
 		do {
 			for (size_t i = 0; i < 3; i++) {
@@ -362,7 +365,7 @@ static void ir_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *a
 		} while (1);
 		ADAU_UploadIr(cab_data);
 		processing_params.impulse_avaliable = 1;
-		cleanCabData();
+		PRESET_CleanCabData();
 		msg_console("ir preview\rAPPLIED\n");
 
 	}
@@ -481,7 +484,7 @@ static void ir_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *a
 	{
 		getDataPartFromStream(rl, dataBuffer, bufferSize);
 
-		if(EEPROM_delete_file(dataBuffer))
+		if(EEPROM_DeleteFile(dataBuffer))
 		{
 			msg_console("\rOK\n");
 		}
@@ -505,7 +508,7 @@ static void copy_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t 
 	dstPath = buffer;
 	consoleBusy = false;
 
-	if (EEPROM_copyFile(errMsg, srcPath, dstPath)) {
+	if (EEPROM_CopyFile(errMsg, srcPath, dstPath)) {
 		msg_console("copy complete\r\n");
 	} else {
 		msg_console("copy error\r%s\n", errMsg.c_str());
@@ -866,7 +869,8 @@ static void delay_lpf_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_p
 	DELAY_set_par(DELAY_LPF, current_preset.delay.lpf);
 }
 //-------------------------------------------SERVICE COMMAND HANDLERS--------------------------------------------------------------------
-static void fs_format_command_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count) {
+static void fs_format_command_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count)
+{
 	fade_out();
 	while (!is_fade_complete()) {
 	};
@@ -874,9 +878,8 @@ static void fs_format_command_handler(TReadLine *rl, TReadLine::const_symbol_typ
 	NVIC_DisableIRQ (DMA1_Stream3_IRQn);
 	NVIC_DisableIRQ (SPI2_IRQn);
 
-	msg_console("fsf\r");
-	std::emb_string err_str;
-	console_fs_format(err_str, rl);
+	FRESULT res = EEPROM_FsFormat();
+	msg_console("fsf\r%s\n", f_err2str(res));
 }
 
 static void fw_update_command_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count) {
@@ -893,7 +896,7 @@ static void fw_update_command_handler(TReadLine *rl, TReadLine::const_symbol_typ
 
 	msg_console("fwu\r");
 	std::emb_string err_msg;
-	if (EEPROM_console_write_file(err_msg, rl, "0:/firmware"))
+	if (EEPROM_ConsoleWriteFile(err_msg, rl, "0:/firmware"))
 	{
 		TTask::Delay(100); // задержка, необходимая для сброса данных в TUsbTask по интерфейсу usb
 		NVIC_SystemReset();
@@ -922,7 +925,7 @@ static void la3map_command_handler(TReadLine *rl, TReadLine::const_symbol_type_p
 				bank_pres[1] = system_parameters.la3_cln_preset & 0x0F;
 			}
 
-			preset_change();
+			PRESET_Change();
 		}
 		msg_console("la3map %s %d\r\n", args[1], channel);
 		return;
@@ -951,7 +954,7 @@ static void la3map_command_handler(TReadLine *rl, TReadLine::const_symbol_type_p
 		}
 		system_parameters.la3_cln_preset = wrBuffer[0];
 		system_parameters.la3_drv_preset = wrBuffer[1];
-		EEPROM_saveSys();
+		EEPROM_SaveSys();
 
 		char hex[] = {0, 0, 0};
 		msg_console("la3map set\r");
@@ -985,7 +988,7 @@ static void la3map_command_handler(TReadLine *rl, TReadLine::const_symbol_type_p
 		char *end;
 		uint8_t arg1 = kgp_sdk_libc::strtol(args[1], &end, 16);
 		system_parameters.la3_cln_preset = arg1;
-		EEPROM_saveSys();
+		EEPROM_SaveSys();
 	}
 	msg_console("END\n");
 #endif
@@ -1005,7 +1008,7 @@ static void preset_map1_command_handler(TReadLine *rl, TReadLine::const_symbol_t
 		char *end;
 		uint8_t arg1 = kgp_sdk_libc::strtol(args[1], &end, 16);
 		system_parameters.la3_drv_preset = arg1;
-		EEPROM_saveSys();
+		EEPROM_SaveSys();
 	}
 	msg_console("END\n");
 #endif

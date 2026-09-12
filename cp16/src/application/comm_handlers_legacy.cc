@@ -29,141 +29,10 @@ uint16_t imp_count = 0;
 volatile uint32_t buff_size = rev_size * sizeof(float);
 volatile uint32_t stream_pos;
 
-static void current_cabinet_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count) {
-	msg_console("%s", args[0]);
-
-	std::emb_string err_str;
-	size_t chunk;
-	if (count == 1) {
-		msg_console("\r");
-		console_out_currnt_cab(err_str, rl);
-		return;
-	}
-
-	if (count == 3) {
-		msg_console(" %s %s\r", args[1], args[2]);
-//		rev_en = 1;
-		if (args[2][0] == '0' && kgp_sdk_libc::strlen(args[2]) == 1) {
-			while (!rev_en1);
-
-			stream_pos = 0;
-			do {
-				int c;
-				char w;
-				rl->RecvChar(c);
-				if (c == '\r') {
-					delete_current_cab(err_str, rl);
-					FATFS fs;
-					FRESULT res;
-					FIL f;
-					UINT bw;
-
-					res = f_mount(&fs, "0:", 1);
-					if (res != FR_OK) {
-						msg_console("error: 'f_mount' result '%s'\n",
-								f_err2str(res));
-						return;
-					}
-					emb_string file_name;
-					file_name = "0:/Bank_";
-					file_name += (size_t) bank_pres[0];
-					file_name += "/Preset_";
-					file_name += (size_t) bank_pres[1];
-					file_name += "/";
-					file_name += args[1];
-					FRESULT fs_res = f_open(&f, file_name.c_str(),
-							FA_CREATE_ALWAYS | FA_WRITE);
-					if (fs_res != FR_OK) {
-						msg_console("error: file %s not created, 'f_open' result '%s'\n", args[1] , f_err2str(res));
-						f_mount(0, "0:", 0);
-						return;
-					}
-					//----------------------------------------------------------------------------------------------
-					// скидывание остатков потока из буффера если они там есть
-					fs_res = f_write(&f, buff, stream_pos, &bw);
-					if (bw != stream_pos || fs_res != FR_OK) {
-						f_close(&f);
-						f_unlink(file_name.c_str());
-						msg_console("file write operation failed\n");
-						f_mount(0, "0:", 0);
-						return;
-					}
-					//---------------------------------------------------------------------------------------------
-					f_close(&f);
-					f_mount(0, "0:", 0);
-					kgp_sdk_libc::memset(buff, 0, buff_size);
-					rev_en = 0;
-					rev_en1 = 0;
-					msg_console("ccEND\n");
-					return;
-				}
-				if (c > 57)
-					c -= 39;
-				w = (c - '0') << 4;
-				rl->RecvChar(c);
-				if (c == '\r') {
-					msg_console("SYNC ERROR\n");
-					return;
-				}
-				if (c > 57)
-					c -= 39;
-				w |= c - '0';
-				buff[stream_pos++] = w; // запись в буффер очередного байта
-			} while (1);
-			//--------------------------------------------------------------------------------------
-		} else {
-//			while (!rev_en1)
-//				;
-			imp_count = 0;
-			chunk = 3;
-			uint8_t buff1[3] = { 0, 0, 0 };
-			cleanCabData();
-			do {
-				int c;
-				char w;
-				for (size_t i = 0; i < chunk; i++) {
-					rl->RecvChar(c);
-					if (c == '\r') {
-//						if (imp_count < 984) {
-//							for (; imp_count < 984; imp_count++) {
-//								buff1[0] = buff1[1] = buff1[2] = 0;
-//								cab_data[imp_count] = convertToFloat((uint8_t*) buff1);
-//							}
-//						}
-
-						ADAU_UploadIr(cab_data);
-						cleanCabData();
-						processing_params.impulse_avaliable = 1;
-						current_preset.cab_sim_on = 1;
-
-						imp_count = 0;
-//						rev_en = 0;
-//						rev_en1 = 0;
-						msg_console("ccEND\n");
-						return;
-					}
-					if (c > 57)
-						c -= 39;
-					w = (c - '0') << 4;
-					rl->RecvChar(c);
-					if (c > 57)
-						c -= 39;
-					w |= c - '0';
-					buff1[i] = w;
-				}
-				if (imp_count < 984)
-					cab_data[imp_count++] = convertToFloat((uint8_t*) buff1);
-			} while (1);
-			return;
-		}
-	}
-	msg_console("invalid args count\n" );
-}
-
 static void read_name_comm_handler(TReadLine *rl,
 		TReadLine::const_symbol_type_ptr_t *args, const size_t count) {
 	ir_path_data_t path_data;
-	EEPROM_getPresetCabPath(bank_pres[0], bank_pres[1], path_data);
+	EEPROM_GetPresetCabPath(bank_pres[0], bank_pres[1], path_data);
 	msg_console("%s\r%s\n", args[0], path_data.irFileName.c_str());
 }
 
@@ -174,8 +43,8 @@ static void rns_comm_handler(TReadLine *rl,
 		for (int p = 0; p < 4; p++) {
 			save_data_t load_data;
 			ir_path_data_t link_data;
-			EEPROM_loadPreset(b, p, load_data, link_data);
-			EEPROM_getPresetCabPath(b, p, link_data);
+			EEPROM_LoadPreset(b, p, load_data, link_data);
+			EEPROM_GetPresetCabPath(b, p, link_data);
 			msg_console("%s\n0%d\n", link_data.irFileName.c_str(),
 					load_data.parametersData.cab_sim_on);
 		}
@@ -190,7 +59,7 @@ static void get_state_comm_handler(TReadLine *rl,
 
 	if (count == 1) {
 		for (size_t i = 0; i < pdCount; i++) {
-			legacy_from_preset((preset_data_legacy_t*) legacy_preset_data,
+			PRESET_LegacyFromModern((preset_data_legacy_t*) legacy_preset_data,
 					&current_preset);
 			i2hex(legacy_preset_data[i], hex);
 			msg_console("%s", hex);
@@ -205,7 +74,7 @@ static void get_state_comm_handler(TReadLine *rl,
 	do {
 		rl->RecvChar(c);
 		if (c == '\r') {
-			set_parameters();
+			PRESET_SetDspParameters();
 			msg_console("gsEND\n");
 			return;
 		}
@@ -223,7 +92,7 @@ static void get_state_comm_handler(TReadLine *rl,
 		w |= c - '0';
 		legacy_preset_data[a++] = w;
 
-		preset_from_legacy(&current_preset,
+		PRESET_ModernFromLegacy(&current_preset,
 				(preset_data_legacy_t*) legacy_preset_data);
 	} while (1);
 }
@@ -377,66 +246,29 @@ static void eq_position_comm_handler(TReadLine *rl,
 	msg_console("%s\n", hex);
 }
 
-static void esc_comm_handler(TReadLine *rl,
-		TReadLine::const_symbol_type_ptr_t *args, const size_t count) {
-	preset_change();
+static void esc_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count)
+{
+	PRESET_Change();
 	msg_console("%s\r\nEND\n", args[0]);
 }
 
 static void load_current_cab_command_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count) {
 	msg_console("%s\r\n", args[0]);
 	ir_path_data_t link_data;
-	EEPROM_getPresetCabPath(bank_pres[0], bank_pres[1], link_data);
-	CS_activateIr(link_data.irLinkPath + "/" + link_data.irFileName);
-	msg_console("END\n");
-}
-
-//------------------------------------------------------------------------------
-static void sw4_command_handler(TReadLine *rl,
-		TReadLine::const_symbol_type_ptr_t *args, const size_t count) {
-	if (count == 1) {
-		msg_console("%s\n" , sw4_state ? "enable" : "disable");
-		return;
-	}
-	if (!kgp_sdk_libc::strcmp(args[1], "enable"))
-		sw4_state = true;
-	else
-		sw4_state = false;
-
-	msg_console("END\n");
-}
-
-//------------------------------------------------------------------------------
-static void preset_wavs_delete_command_handler(TReadLine *rl,
-		TReadLine::const_symbol_type_ptr_t *args, const size_t count) {
-
-	emb_string preset_dir_name;
-	if (count == 1) // удаление в текщем пресете
-			{
-		uint8_t bpenc = encode_preset(bank_pres[bpf_bank],
-				bank_pres[bpf_preset]);
-		decode_preset_dir(bpenc, preset_dir_name);
-	} else {
-		char *end;
-		uint8_t arg1 = kgp_sdk_libc::strtol(args[1], &end, 16);
-		decode_preset_dir(arg1, preset_dir_name);
-	}
-
-	console_dir_remove_wavs(preset_dir_name);
-
+	EEPROM_GetPresetCabPath(bank_pres[0], bank_pres[1], link_data);
+	PRESET_ActivateIr(link_data.irLinkPath + "/" + link_data.irFileName);
 	msg_console("END\n");
 }
 
 //======================================================================================
-void set_legacy_handlers(TReadLine *rl) {
+void set_legacy_handlers(TReadLine *rl)
+{
 	rl->AddCommandHandler("rn", read_name_comm_handler);
 	rl->AddCommandHandler("rns", rns_comm_handler);
 	rl->AddCommandHandler("gs", get_state_comm_handler);
 
-	rl->AddCommandHandler("cc", current_cabinet_comm_handler);
 	rl->AddCommandHandler("esc", esc_comm_handler);
 	rl->AddCommandHandler("lcc", load_current_cab_command_handler);
-	//rl->AddCommandHandler("dcc", delete_current_cab_command_handler);
 
 	// *****************params comm handlers********
 	rl->AddCommandHandler("eqo", eq_on_comm_handler);
@@ -449,10 +281,5 @@ void set_legacy_handlers(TReadLine *rl) {
 	rl->AddCommandHandler("lv", lpf_volume_comm_handler);
 	rl->AddCommandHandler("ho", hpf_on_comm_handler);
 	rl->AddCommandHandler("hv", hpf_volume_comm_handler);
-
-	// *********************service comms*******************
-	rl->AddCommandHandler("pwsd", preset_wavs_delete_command_handler); // удаляет все *.wav в директории текущего пресета или в том на который указывает параметр
-
-	rl->AddCommandHandler("sw4", sw4_command_handler);
 }
 //------------------------------------------------------------------------------
