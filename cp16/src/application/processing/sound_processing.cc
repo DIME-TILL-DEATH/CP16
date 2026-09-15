@@ -342,7 +342,9 @@ extern "C" void DMA1_Stream3_IRQHandler()
 	if (framesCounter < 1000)
 	{
 		framesCounter++;
-	} else {
+	}
+	else
+	{
 		framesCounter = 0;
 
 		if (irInClipCounter > 0 || irOutClipCounter > 0 || inClipCounter > 0 || outClipCounter > 0) {

@@ -194,34 +194,29 @@ void PRESET_LegacyFromModern(preset_data_legacy_t *dst_preset, const preset_data
 
 void PRESET_Change(void)
 {
-	GPIO_SetTestPin();
-	//TODO: fade by ADAU,
-	// Register 0x081C(2076), D4 - ADM, mute SC, D3 - DAM, mute DAC, active low , "1" -transmit signals
+//	GPIO_SetTestPin();
+
 	FADES_Out();
 	while (!FADES_isComplete());
-
-//	ADAU_Mute();
 
 	isPresetSwitching = true;
 
 	kgp_sdk_libc::memset(current_preset_name, 0, PRESET_NAME_LENGTH);
 
-	save_data_t load_data;
-
 	ir_path_data_t link_data;
 	EEPROM_GetPresetCabPath(bank_pres[0], bank_pres[1], link_data);
 	PRESET_ActivateIr(link_data.irLinkPath + "/" + link_data.irFileName);
-	PRESET_SetDspParameters();
 
+	save_data_t load_data;
 	EEPROM_LoadPreset(bank_pres[0], bank_pres[1], load_data, current_ir_link);
 	kgp_sdk_libc::memcpy(&current_preset, &load_data.parametersData, sizeof(preset_data_t));
 	kgp_sdk_libc::memcpy(current_preset_name, load_data.name, PRESET_NAME_LENGTH);
+	PRESET_SetDspParameters();
 
 	isPresetSwitching = false;
 	FADES_In();
-//	ADAU_Run();
 
-	GPIO_ResetTestPin();
+//	GPIO_ResetTestPin();
 }
 
 extern ParametricEq parametricEq0;

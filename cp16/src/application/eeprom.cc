@@ -560,7 +560,8 @@ void EEPROM_GetPresetCabPath(uint8_t bank, uint8_t preset, ir_path_data_t &outCa
 
 	f_opendir(&dir, dirName.c_str());
 	res = f_findfirst(&dir, &fileInfo, dirName.c_str(), "*.wav");
-	if (res == FR_OK) {
+	if (res == FR_OK)
+	{
 #if _USE_LFN
 		char *fn = *fileInfo.lfname ? fileInfo.lfname : fileInfo.fname;
 #else
@@ -568,7 +569,9 @@ void EEPROM_GetPresetCabPath(uint8_t bank, uint8_t preset, ir_path_data_t &outCa
 	#endif
 		outCabPath.irFileName = fn;
 		outCabPath.irLinkPath = dirName;
-	} else {
+	}
+	else
+	{
 		outCabPath.irFileName.clear();
 		outCabPath.irLinkPath.clear();
 	}
@@ -578,8 +581,8 @@ void EEPROM_GetPresetCabPath(uint8_t bank, uint8_t preset, ir_path_data_t &outCa
 	f_mount(0, "0:", 0);
 }
 
-bool EEPROM_GetDirWavNames(const std::emb_string &dirPath,
-		list<std::emb_string> &fileNamesList, TReadLine *rl) {
+bool EEPROM_GetDirWavNames(const std::emb_string &dirPath, list<std::emb_string> &fileNamesList, TReadLine *rl)
+{
 	FATFS fs;
 	f_mount(&fs, "0:", 1);
 
@@ -667,20 +670,22 @@ void EEPROM_GetCurrentIrInfo(ir_path_data_t &outIrData, int32_t &resultSize) {
 	}
 }
 
-bool EEPROM_LoadIr(float *cabData, const std::emb_string &irFilePath,
-		std::emb_string &err_msg) {
+bool EEPROM_LoadIr(float *cabData, const std::emb_string &irFilePath, std::emb_string &err_msg)
+{
 	FATFS fs;
 	FIL file;
 	f_mount(&fs, "0:", 1);
 
 	FRESULT fs_res = f_open(&file, irFilePath.c_str(), FA_READ);
-	if (fs_res == FR_OK) {
+	if (fs_res == FR_OK)
+	{
 		fs_res = f_lseek(&file, 0);
 		//  read header and check as RIFF
 		char header[5] = { 0, 0, 0, 0, 0 };
 		UINT br;
 		fs_res = f_read(&file, header, 4, &br);
-		if (kgp_sdk_libc::strcmp(header, "RIFF")) {
+		if (kgp_sdk_libc::strcmp(header, "RIFF"))
+		{
 			err_msg = "unsupported format  (no RIFF header)";
 			return false;
 		}
@@ -689,7 +694,8 @@ bool EEPROM_LoadIr(float *cabData, const std::emb_string &irFilePath,
 		fs_res = f_lseek(&file, 22);
 		uint16_t channel_count;
 		fs_res = f_read(&file, (void*) &channel_count, 2, &br);
-		if (channel_count != 1) {
+		if (channel_count != 1)
+		{
 			err_msg = "unsupported format  (no MONO channel sets)";
 			return false;
 		}
@@ -698,7 +704,8 @@ bool EEPROM_LoadIr(float *cabData, const std::emb_string &irFilePath,
 		fs_res = f_lseek(&file, 24);
 		uint32_t sample_rate;
 		fs_res = f_read(&file, (void*) &sample_rate, 4, &br);
-		if (sample_rate != 48000) {
+		if (sample_rate != 48000)
+		{
 			err_msg = "unsupported format  (no 48000 sample rate sets)";
 			return false;
 		}
@@ -707,7 +714,8 @@ bool EEPROM_LoadIr(float *cabData, const std::emb_string &irFilePath,
 		fs_res = f_lseek(&file, 34);
 		uint8_t sample_bits;
 		fs_res = f_read(&file, (void*) &sample_bits, 1, &br);
-		if (sample_bits != 24) {
+		if (sample_bits != 24)
+		{
 			err_msg = "unsupported format  (no 24 sample bits sets)";
 			return false;
 		}
@@ -739,7 +747,9 @@ bool EEPROM_LoadIr(float *cabData, const std::emb_string &irFilePath,
 		fs_res = f_close(&file);
 		err_msg = "read cab data OK";
 		return true;
-	} else {
+	}
+	else
+	{
 		err_msg = "can't open file";
 		return false;
 	}
