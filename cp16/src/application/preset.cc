@@ -5,6 +5,7 @@
 
 #include "adau/adau1701.h"
 #include "periphery/debug_led.h"
+#include "periphery/gpio.h"
 
 #include "processing/sound_processing.h"
 #include "processing/eq.h"
@@ -193,11 +194,12 @@ void PRESET_LegacyFromModern(preset_data_legacy_t *dst_preset, const preset_data
 
 void PRESET_Change(void)
 {
-
+	GPIO_SetTestPin();
 	//TODO: fade by ADAU,
 	// Register 0x081C(2076), D4 - ADM, mute SC, D3 - DAM, mute DAC, active low , "1" -transmit signals
 	fade_out();
 	while (!is_fade_complete());
+	isPresetSwitching = true;
 
 	kgp_sdk_libc::memset(current_preset_name, 0, PRESET_NAME_LENGTH);
 
@@ -211,7 +213,11 @@ void PRESET_Change(void)
 	EEPROM_GetPresetCabPath(bank_pres[0], bank_pres[1], link_data);
 	PRESET_ActivateIr(link_data.irLinkPath + "/" + link_data.irFileName);
 	PRESET_SetDspParameters();
+
+	isPresetSwitching = false;
 	fade_in();
+
+	GPIO_ResetTestPin();
 }
 
 extern ParametricEq parametricEq0;

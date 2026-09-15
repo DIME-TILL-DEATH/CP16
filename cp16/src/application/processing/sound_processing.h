@@ -50,6 +50,7 @@ typedef struct
 }processing_params_t;
 
 extern bool consoleBusy;
+extern bool isPresetSwitching;
 
 extern processing_params_t processing_params;
 extern uint8_t tuner_use;

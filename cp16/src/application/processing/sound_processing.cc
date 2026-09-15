@@ -154,6 +154,8 @@ void DSP_config_reverb_section(DSP_module_type_t delay_processing, DSP_module_ty
 }
 
 //================================Main processing routine=================================
+bool isPresetSwitching = false;
+
 uint8_t __CCM_BSS__ frame_part = 0;
 uint8_t __CCM_BSS__ aux_samples[BLOCK_SIZE * 2][5];
 uint8_t __CCM_BSS__ buf_aux_samples[BLOCK_SIZE * 2][5];
@@ -205,8 +207,7 @@ uint16_t __CCM_BSS__ outClips = 0;
 
 extern "C" void DMA1_Stream3_IRQHandler()
 {
-//	GPIO_SetBits(GPIOB, GPIO_Pin_7);
-	GPIO_SetTestPin();
+//	GPIO_SetTestPin();
 
 	uint8_t dma_ht_fl = 0;
 	//--------------------------------------------------------Start---------------------
@@ -222,6 +223,10 @@ extern "C" void DMA1_Stream3_IRQHandler()
 	}
 
 	uint8_t base_address = dma_ht_fl * BLOCK_SIZE;
+
+	if(isPresetSwitching) return;
+
+	calc_fade_step();
 
 	//=============================================AUX samples==========================================
 	int8_t aux_smpl_wr_ptr = aux_smpl_rd_ptr - BLOCK_SIZE;
@@ -276,8 +281,6 @@ extern "C" void DMA1_Stream3_IRQHandler()
 	}
 	//---------------------------------------------Post corrrection------------------------------
 
-	calc_fade_step();
-
 	for (uint8_t i = 0; i < BLOCK_SIZE; i++)
 	{
 		//---------------------------------------------PWM indicator---------------------------------
@@ -320,7 +323,8 @@ extern "C" void DMA1_Stream3_IRQHandler()
 		dac_data[base_address + i].right.sample = ror16(
 				(uint32_t)(ccr[i] << 8));
 
-		if (outClippedL) {
+		if (outClippedL)
+		{
 			outClipCounter++;
 		}
 	}
@@ -366,8 +370,7 @@ extern "C" void DMA1_Stream3_IRQHandler()
 		outClipCounter = 0;
 	}
 
-	GPIO_ResetBits(GPIOB, GPIO_Pin_7);
-//	void GPIO_ResetTestPin();
+//	GPIO_ResetTestPin();
 }
 
 //=============================Processing functions=====================================
