@@ -19,46 +19,46 @@ inline float rap2dB(float rap) {
 	return 20.0f * fast_logf(rap) / LOG_10;
 }
 
-float lvolume;
-float lvolume_db;
-float thres_db;		// threshold
-float knee;
-float thres_mx;
-float kpct;
-float ratio;			// ratio
-float kratio;			// ratio maximum for knee region
-float eratio;			// dynamic ratio
-float makeup;			// make-up gain
-float makeuplin;
-float outlevel;
-float att, attl;
-float rel, rell;
-int ltimer, hold;
-float lgain;
-float lgain_old;
-float lgain_t;
-float lgain_time = 0.001f;
-float lgain_t1;
-float coeff_kratio;
-float coeff_ratio;
-float coeff_knee;
-float coeff_kk;
-float lpeak;
-float efxout;
+float __CCM_BSS__ lvolume;
+float __CCM_BSS__ lvolume_db;
+float __CCM_BSS__ thres_db;		// threshold
+float __CCM_BSS__ knee;
+float __CCM_BSS__ thres_mx;
+float __CCM_BSS__ kpct;
+float __CCM_BSS__ ratio;			// ratio
+float __CCM_BSS__ kratio;			// ratio maximum for knee region
+float __CCM_BSS__ eratio;			// dynamic ratio
+float __CCM_BSS__ makeup;			// make-up gain
+float __CCM_BSS__ makeuplin;
+float __CCM_BSS__ outlevel;
+float __CCM_BSS__ att, attl;
+float __CCM_BSS__ rel, rell;
+int __CCM_BSS__ ltimer, hold;
+float __CCM_BSS__ lgain;
+float __CCM_BSS__ lgain_old;
+float __CCM_BSS__ lgain_t;
+float __CCM_BSS__ lgain_time = 0.001f;
+float __CCM_BSS__ lgain_t1;
+float __CCM_BSS__ coeff_kratio;
+float __CCM_BSS__ coeff_ratio;
+float __CCM_BSS__ coeff_knee;
+float __CCM_BSS__ coeff_kk;
+float __CCM_BSS__ lpeak;
+float __CCM_BSS__ efxout;
 
-int tatt;			// attack time  (ms)
-int trel;			// release time (ms)
-int tratio;
-int toutput;
-int tthreshold;
-int a_out;
-int stereo;
-int tknee;
-int peak;
-int clipping;
+int __CCM_BSS__ tatt;			// attack time  (ms)
+int __CCM_BSS__ trel;			// release time (ms)
+int __CCM_BSS__ tratio;
+int __CCM_BSS__ toutput;
+int __CCM_BSS__ tthreshold;
+int __CCM_BSS__ a_out;
+int __CCM_BSS__ stereo;
+int __CCM_BSS__ tknee;
+int __CCM_BSS__ peak;
+int __CCM_BSS__ clipping;
 
-void COMPRESSOR_SetParameter(uint32_t val);
-void COMPRESSOR_Init(void) {
+void COMPRESSOR_Init(void)
+{
 	lvolume = 0.0f;
 	lvolume_db = 0.0f;
 	tthreshold = -24;
@@ -86,7 +86,9 @@ void COMPRESSOR_Init(void) {
 	for (uint8_t i = 0; i < 5; i++)
 		COMPRESSOR_SetParameter(i | (a[i] << 8));
 }
-void Compressor_Change(int np, int value) {
+
+void Compressor_Change(int np, int value)
+{
 	switch (np) {
 	case 0:
 		tthreshold = value;
@@ -128,8 +130,10 @@ void Compressor_Change(int np, int value) {
 	makeuplin = dB2rap(makeup);
 	outlevel = dB2rap((float) toutput) * makeuplin * 0.05f;
 }
-float bu[512];
-void COMPRESSOR_ChangePreset(int dgui, int npreset) {
+
+float __CCM_BSS__ bu[512];
+void COMPRESSOR_ChangePreset(int dgui, int npreset)
+{
 	for (int i = 0; i < 512; i++)
 		bu[i] = 0.0f;
 	//thres,ratio,out,attak,relise,aout,knee,stereo,peak
@@ -139,8 +143,8 @@ void COMPRESSOR_ChangePreset(int dgui, int npreset) {
 	//}
 
 }
-uint16_t bu_po;
-volatile float bu_add = 0.0f;
+uint16_t __CCM_BSS__ bu_po;
+volatile float __CCM_BSS__ bu_add = 0.0f;
 //---------------------------------------------Compressor---------------------------------------------------------
 float COMPRESSOR_Out(float efxout) {
 	bu_add -= bu[bu_po];
@@ -218,6 +222,30 @@ float COMPRESSOR_Out(float efxout) {
 	lgain_old = lgain;
 	return efxout;
 }
+
+void COMPRESSOR_SetParameter(uint32_t val)
+{
+	uint32_t va = val >> 8;
+	val &= 0xff;
+	switch (val & 0xff) {
+	case 0:
+		Compressor_Change(0, -(sqrtf(va) * (50.0f / sqrtf(31.0f))));
+		break;
+	case 1:
+		Compressor_Change(1, va * (20.0f / 127.0f) + 2.0f);
+		break;
+	case 2:
+		Compressor_Change(2, va * (20.0f / 31.0f));
+		break;
+	case 3:
+		lgain_time = powf((127 - va), 6.0f) * (20.0f / powf(127.0f, 6.0f))
+				+ 0.03f;
+		break;
+	case 4:
+		Compressor_Change(5, va);
+		break;
+	}
+}
 //------------------------------------------------Gate-----------------------------------------------------
 #define ENV_TR 0.0001f
 #define CLOSED  1
@@ -238,7 +266,8 @@ int Prange;
 int Pattack;
 int Pdecay;
 int Phold;
-void Gate_Change(int np, int value) {
+void Gate_Change(int np, int value)
+{
 	a_rate = 1000.0f / ((float) fs);
 	switch (np) {
 	case 0:
@@ -251,7 +280,9 @@ void Gate_Change(int np, int value) {
 		break;
 	}
 }
-void GATE_ChangePreset(void) {
+
+void GATE_ChangePreset(void)
+{
 	env = 0.0f;
 	gate = 0.0f;
 	state = CLOSED;
@@ -260,7 +291,9 @@ void GATE_ChangePreset(void) {
 	for (int n = 0; n < 2; n++)
 		Gate_Change(n, presets[n]);
 }
-float GATE_Out(float efxout) {
+
+float GATE_Out(float efxout)
+{
 	float sum;
 	sum = fabsf(efxout);
 	if (sum > env)
@@ -299,7 +332,9 @@ float GATE_Out(float efxout) {
 	}
 	return gate;
 }
-void GATE_SetParameter(uint32_t val) {
+
+void GATE_SetParameter(uint32_t val)
+{
 	uint32_t va = val >> 8;
 	val &= 0xff;
 
@@ -309,29 +344,6 @@ void GATE_SetParameter(uint32_t val) {
 		break;
 	case 1:
 		Gate_Change(1, va * (1270.0f / 31.0f) + 100);
-		break;
-	}
-}
-
-void COMPRESSOR_SetParameter(uint32_t val) {
-	uint32_t va = val >> 8;
-	val &= 0xff;
-	switch (val & 0xff) {
-	case 0:
-		Compressor_Change(0, -(sqrtf(va) * (50.0f / sqrtf(31.0f))));
-		break;
-	case 1:
-		Compressor_Change(1, va * (20.0f / 127.0f) + 2.0f);
-		break;
-	case 2:
-		Compressor_Change(2, va * (20.0f / 31.0f));
-		break;
-	case 3:
-		lgain_time = powf((127 - va), 6.0f) * (20.0f / powf(127.0f, 6.0f))
-				+ 0.03f;
-		break;
-	case 4:
-		Compressor_Change(5, va);
 		break;
 	}
 }

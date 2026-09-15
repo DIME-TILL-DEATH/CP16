@@ -29,8 +29,8 @@ int main(void)
 	HW_DebugLedConfig();
 	AT45DB321_Init();
 
-	HW_GpioInit();
-	HW_ExtiInit();
+	GPIO_Init();
+	EXTI_Init();
 
 	PRESET_Init();
 

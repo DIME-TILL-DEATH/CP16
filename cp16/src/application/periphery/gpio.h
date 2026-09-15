@@ -3,7 +3,10 @@
 
 #include "appdefs.h"
 
-void HW_GpioInit();
-void HW_ExtiInit();
+void GPIO_Init();
+void EXTI_Init();
+
+void GPIO_SetTestPin();
+void GPIO_ResetTestPin();
 
 #endif /*__GPIO_H__*/

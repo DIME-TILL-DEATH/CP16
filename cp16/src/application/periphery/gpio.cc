@@ -5,7 +5,7 @@
 #include "tasks/iotask.h"
 
 //-----------------------------------------------------------------
-void HW_GpioInit(void)
+void GPIO_Init(void)
 {
 	RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_GPIOA | RCC_AHB1Periph_GPIOB, ENABLE);
 
@@ -52,7 +52,7 @@ void HW_GpioInit(void)
 	GPIO_Init(GPIOA, &GPIO_InitStructure);
 }
 
-void HW_ExtiInit()
+void EXTI_Init()
 {
 	EXTI_InitTypeDef exti;
 	EXTI_StructInit(&exti);
@@ -105,6 +105,17 @@ void HW_ExtiInit()
 	SYSCFG_EXTILineConfig(EXTI_PortSourceGPIOB, EXTI_PinSource10);
 	SYSCFG_EXTILineConfig(EXTI_PortSourceGPIOB, EXTI_PinSource11);
 }
+
+void GPIO_SetTestPin()
+{
+	GPIO_SetBits(GPIOB, GPIO_Pin_7);
+}
+
+void GPIO_ResetTestPin()
+{
+	GPIO_ResetBits(GPIOB, GPIO_Pin_7);
+}
+
 
 void pinInterrupt()
 {
