@@ -1,7 +1,7 @@
 #include "sound_processing.h"
 
 #include "adau/adau1701.h"
-#include "pa.h"
+#include "periphery/gpio.h"
 
 #include "processing/chorus.h"
 #include "processing/compressor.h"
@@ -10,6 +10,7 @@
 #include "processing/fades.h"
 #include "processing/filters.h"
 #include "processing/phaser.h"
+#include "processing/pa.h"
 #include "processing/reverb.h"
 #include "processing/tremolo.h"
 
@@ -29,24 +30,24 @@ processing_func_ptr processing_stage[MAX_PROCESSING_STAGES];
 stereo_processing_func_ptr stereo_stage1;
 stereo_processing_func_ptr stereo_stage2;
 
-void __RAMFUNC__ bypass_processing_stage(float *in_samples, float *out_samples);
-void __RAMFUNC__ bypass_stereo_processing_stage(float *in_l_samples, float *in_r_samples, float *out_l_samples, float *out_r_samples);
+void bypass_processing_stage(float *in_samples, float *out_samples);
+void bypass_stereo_processing_stage(float *in_l_samples, float *in_r_samples, float *out_l_samples, float *out_r_samples);
 //------MONO OUT-----------------------------------------------------------
-void __RAMFUNC__ compressor_processing_stage(float *in_samples, float *out_samples);
-void __RAMFUNC__ preamp_processing_stage(float *in_samples, float *out_samples);
-void __RAMFUNC__ pa_processing_stage(float *in_samples, float *out_samples);
-void __RAMFUNC__ ir_processing_stage(float *in_samples, float *out_samples);
-void __RAMFUNC__ eq0_processing_stage(float *in_samples, float *out_samples);
-void __RAMFUNC__ eq1_processing_stage(float *in_samples, float *out_samples);
-void __RAMFUNC__ gate_processing_stage(float *in_samples, float *out_samples);
+void compressor_processing_stage(float *in_samples, float *out_samples);
+void preamp_processing_stage(float *in_samples, float *out_samples);
+void pa_processing_stage(float *in_samples, float *out_samples);
+void ir_processing_stage(float *in_samples, float *out_samples);
+void eq0_processing_stage(float *in_samples, float *out_samples);
+void eq1_processing_stage(float *in_samples, float *out_samples);
+void gate_processing_stage(float *in_samples, float *out_samples);
 
-void __RAMFUNC__ tremolo_processing_stage(float *in_samples, float *out_samples);
-void __RAMFUNC__ chorus_processing_stage(float *in_samples, float *out_samples);
-void __RAMFUNC__ phaser_processing_stage(float *in_samples, float *out_samples);
+void tremolo_processing_stage(float *in_samples, float *out_samples);
+void chorus_processing_stage(float *in_samples, float *out_samples);
+void phaser_processing_stage(float *in_samples, float *out_samples);
 //------STEREO OUT-----------------------------------------------------------
-void __RAMFUNC__ early_mono_processing_stage(float *in_l_samples, float *in_r_samples, float *out_l_samples, float *out_r_samples);
-void __RAMFUNC__ early_stereo_processing_stage(float *in_l_samples, float *in_r_samples, float *out_l_samples, float *out_r_samples);
-void __RAMFUNC__ delay_processing_stage(float *in_l_samples, float *in_r_samples, float *out_l_samples, float *out_r_samples);
+void early_mono_processing_stage(float *in_l_samples, float *in_r_samples, float *out_l_samples, float *out_r_samples);
+void early_stereo_processing_stage(float *in_l_samples, float *in_r_samples, float *out_l_samples, float *out_r_samples);
+void delay_processing_stage(float *in_l_samples, float *in_r_samples, float *out_l_samples, float *out_r_samples);
 
 uint8_t ir_send_position = 3;
 
@@ -204,7 +205,8 @@ uint16_t __CCM_BSS__ outClips = 0;
 
 extern "C" void DMA1_Stream3_IRQHandler()
 {
-	GPIO_SetBits(GPIOB, GPIO_Pin_7);
+//	GPIO_SetBits(GPIOB, GPIO_Pin_7);
+	GPIO_SetTestPin();
 
 	uint8_t dma_ht_fl = 0;
 	//--------------------------------------------------------Start---------------------
@@ -365,16 +367,17 @@ extern "C" void DMA1_Stream3_IRQHandler()
 	}
 
 	GPIO_ResetBits(GPIOB, GPIO_Pin_7);
+//	void GPIO_ResetTestPin();
 }
 
 //=============================Processing functions=====================================
-void __RAMFUNC__ bypass_processing_stage(float *in_samples, float *out_samples)
+void bypass_processing_stage(float *in_samples, float *out_samples)
 {
 	for (uint8_t i = 0; i < BLOCK_SIZE; i++)
 		out_samples[i] = in_samples[i];
 }
 
-void __RAMFUNC__ bypass_stereo_processing_stage(float *in_l_samples, float *in_r_samples, float *out_l_samples, float *out_r_samples)
+void bypass_stereo_processing_stage(float *in_l_samples, float *in_r_samples, float *out_l_samples, float *out_r_samples)
 {
 	for (uint8_t i = 0; i < BLOCK_SIZE; i++)
 	{
@@ -383,7 +386,7 @@ void __RAMFUNC__ bypass_stereo_processing_stage(float *in_l_samples, float *in_r
 	}
 }
 
-void __RAMFUNC__ gate_processing_stage(float *in_samples, float *out_samples)
+void gate_processing_stage(float *in_samples, float *out_samples)
 {
 	if (current_preset.gate.on) {
 		//-------------------------------GATE processs(threshold on start)-------------------
@@ -392,7 +395,7 @@ void __RAMFUNC__ gate_processing_stage(float *in_samples, float *out_samples)
 	}
 }
 
-void __RAMFUNC__ compressor_processing_stage(float *in_samples, float *out_samples)
+void compressor_processing_stage(float *in_samples, float *out_samples)
 {
 	//------------------------------------Compressor-----------------------------------------
 
@@ -403,7 +406,8 @@ void __RAMFUNC__ compressor_processing_stage(float *in_samples, float *out_sampl
 	}
 }
 
-void __RAMFUNC__ preamp_processing_stage(float *in_samples, float *out_samples) {
+void preamp_processing_stage(float *in_samples, float *out_samples)
+{
 	if (current_preset.preamp.on) {
 		float out_biquad_samples[BLOCK_SIZE];
 		arm_biquad_cascade_df1_f32(&preamp_instance, in_samples,
@@ -414,7 +418,7 @@ void __RAMFUNC__ preamp_processing_stage(float *in_samples, float *out_samples) 
 	}
 }
 
-void __RAMFUNC__ pa_processing_stage(float *in_samples, float *out_samples)
+void pa_processing_stage(float *in_samples, float *out_samples)
 {
 	//--------------------------------------Amplifier----------------------------------------
 	if (current_preset.power_amp.on)
@@ -431,7 +435,7 @@ void __RAMFUNC__ pa_processing_stage(float *in_samples, float *out_samples)
 	}
 }
 
-void __RAMFUNC__ ir_processing_stage(float *in_samples, float *out_samples)
+void ir_processing_stage(float *in_samples, float *out_samples)
 {
 	for (int i = 0; i < BLOCK_SIZE; i++)
 	{
@@ -461,17 +465,17 @@ void __RAMFUNC__ ir_processing_stage(float *in_samples, float *out_samples)
 	}
 }
 
-void __RAMFUNC__ eq0_processing_stage(float *in_samples, float *out_samples)
+void eq0_processing_stage(float *in_samples, float *out_samples)
 {
 	parametricEq0.process(in_samples, out_samples, BLOCK_SIZE);
 }
 
-void __RAMFUNC__ eq1_processing_stage(float *in_samples, float *out_samples)
+void eq1_processing_stage(float *in_samples, float *out_samples)
 {
 	parametricEq1.process(in_samples, out_samples, BLOCK_SIZE);
 }
 
-void __RAMFUNC__ tremolo_processing_stage(float *in_samples, float *out_samples)
+void tremolo_processing_stage(float *in_samples, float *out_samples)
 {
 	if(current_preset.tremolo.on)
 	{
@@ -483,7 +487,7 @@ void __RAMFUNC__ tremolo_processing_stage(float *in_samples, float *out_samples)
 	}
 }
 
-void __RAMFUNC__ chorus_processing_stage(float *in_samples, float *out_samples)
+void chorus_processing_stage(float *in_samples, float *out_samples)
 {
 	if(current_preset.chorus.on)
 	{
@@ -494,7 +498,7 @@ void __RAMFUNC__ chorus_processing_stage(float *in_samples, float *out_samples)
 	}
 }
 
-void __RAMFUNC__ phaser_processing_stage(float *in_samples, float *out_samples)
+void phaser_processing_stage(float *in_samples, float *out_samples)
 {
 	if(current_preset.phaser.on)
 	{
@@ -505,7 +509,7 @@ void __RAMFUNC__ phaser_processing_stage(float *in_samples, float *out_samples)
 	}
 }
 
-void __RAMFUNC__ early_stereo_processing_stage(float *in_l_samples, float *in_r_samples, float *out_l_samples, float *out_r_samples)
+void early_stereo_processing_stage(float *in_l_samples, float *in_r_samples, float *out_l_samples, float *out_r_samples)
 {
 	for (uint8_t i = 0; i < BLOCK_SIZE; i++)
 	{
@@ -536,7 +540,7 @@ void __RAMFUNC__ early_stereo_processing_stage(float *in_l_samples, float *in_r_
 	}
 }
 
-void __RAMFUNC__ early_mono_processing_stage(float *in_l_samples, float *in_r_samples, float *out_l_samples, float *out_r_samples)
+void early_mono_processing_stage(float *in_l_samples, float *in_r_samples, float *out_l_samples, float *out_r_samples)
 {
 	for (uint8_t i = 0; i < BLOCK_SIZE; i++)
 	{
@@ -567,7 +571,7 @@ void __RAMFUNC__ early_mono_processing_stage(float *in_l_samples, float *in_r_sa
 	}
 }
 
-void __RAMFUNC__ delay_processing_stage(float *in_l_samples, float *in_r_samples, float *out_l_samples, float *out_r_samples)
+void delay_processing_stage(float *in_l_samples, float *in_r_samples, float *out_l_samples, float *out_r_samples)
 {
 	for (uint8_t i = 0; i < BLOCK_SIZE; i++)
 	{
