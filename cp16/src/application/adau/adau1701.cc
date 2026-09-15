@@ -346,7 +346,6 @@ void to523(float param_dec , uint8_t* param_hex)
 uint8_t converted_impulse_buffer[DSP_FIR_SIZE * 4];
 void ADAU_UploadIr (float* cab_data)
 {
-//	GPIO_SetTestPin();
 	for(size_t i = 0 ; i < DSP_FIR_SIZE ; i++)
 	{
 		to523(cab_data[i], converted_impulse_buffer + i*4);
@@ -356,7 +355,6 @@ void ADAU_UploadIr (float* cab_data)
 
 	ADAU_PendingTransmit(DSP_FIR_ADDRESS, (uint8_t*)converted_impulse_buffer, DSP_FIR_SIZE * 4);
 	NVIC_EnableIRQ(SPI2_IRQn);
-//	GPIO_ResetTestPin();
 }
 
 void ADAU_SigReset(bool state)

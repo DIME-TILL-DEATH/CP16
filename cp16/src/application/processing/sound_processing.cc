@@ -166,6 +166,8 @@ extern "C" void SPI2_IRQHandler()
 {
 	SPI_I2S_ClearITPendingBit(adau_i2s_spi_ext, SPI_I2S_IT_RXNE);
 
+	if(isPresetSwitching) return;
+
 	if (frame_part == 2)
 	{
 		ADAU_DmaTransmit(DSP_SAFELOAD_DATA0_ADDRESS, &aux_samples[aux_smpl_rd_ptr][0], 5 * 2);
@@ -181,7 +183,6 @@ extern "C" void SPI2_IRQHandler()
 		frame_part++;
 }
 
-// Как оно размещается в CCM если она не работает с DMA?
 float __CCM_BSS__ di_samples[BLOCK_SIZE];
 float __CCM_BSS__ ir_samples[BLOCK_SIZE];
 
@@ -207,7 +208,7 @@ uint16_t __CCM_BSS__ outClips = 0;
 
 extern "C" void DMA1_Stream3_IRQHandler()
 {
-//	GPIO_SetTestPin();
+	GPIO_SetTestPin();
 
 	uint8_t dma_ht_fl = 0;
 	//--------------------------------------------------------Start---------------------
@@ -224,6 +225,16 @@ extern "C" void DMA1_Stream3_IRQHandler()
 
 	uint8_t base_address = dma_ht_fl * BLOCK_SIZE;
 
+	if(isPresetSwitching)
+	{
+		for(int i=0; i < BLOCK_SIZE; i++)
+		{
+			dac_data[base_address + i].left.sample = 0;
+			dac_data[base_address + i].right.sample = 0;
+		}
+		return;
+	}
+
 
 	//=============================================AUX samples==========================================
 	int8_t aux_smpl_wr_ptr = aux_smpl_rd_ptr - BLOCK_SIZE;
@@ -236,16 +247,6 @@ extern "C" void DMA1_Stream3_IRQHandler()
 		kgp_sdk_libc::memcpy(&aux_samples[aux_smpl_wr_ptr], &buf_aux_samples[i], 5);
 		aux_smpl_wr_ptr++;
 		if(aux_smpl_wr_ptr == 2 * BLOCK_SIZE) aux_smpl_wr_ptr = 0;
-	}
-
-	if(isPresetSwitching)
-	{
-		for(int i=0; i < BLOCK_SIZE; i++)
-		{
-			dac_data[base_address + i].left.sample = 0;
-			dac_data[base_address + i].right.sample = 0;
-		}
-		return;
 	}
 	//---------------------------Input sample convert------------------------------------
 	for (uint8_t i = 0; i < BLOCK_SIZE; i++)
@@ -380,7 +381,7 @@ extern "C" void DMA1_Stream3_IRQHandler()
 		outClipCounter = 0;
 	}
 
-//	GPIO_ResetTestPin();
+	GPIO_ResetTestPin();
 }
 
 //=============================Processing functions=====================================

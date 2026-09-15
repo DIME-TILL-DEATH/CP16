@@ -194,8 +194,6 @@ void PRESET_LegacyFromModern(preset_data_legacy_t *dst_preset, const preset_data
 
 void PRESET_Change(void)
 {
-//	GPIO_SetTestPin();
-
 	FADES_Out();
 	while (!FADES_isComplete());
 
@@ -215,8 +213,6 @@ void PRESET_Change(void)
 
 	isPresetSwitching = false;
 	FADES_In();
-
-//	GPIO_ResetTestPin();
 }
 
 extern ParametricEq parametricEq0;

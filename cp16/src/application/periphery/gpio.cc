@@ -119,7 +119,6 @@ void GPIO_ResetTestPin()
 
 void pinInterrupt()
 {
-
 	if(isPresetSwitching) return;
 
 	BaseType_t  HigherPriorityTaskWoken;
