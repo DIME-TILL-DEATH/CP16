@@ -85,7 +85,7 @@ void SetHPF_ch_mid_side(void)
     fil_hp1_coCH[2] = (w - 250.0f) * Norm;
 }
 
-void CHORUS_process(float* in, float* out)
+void CHORUS_Process(float* in, float* out)
 {
 	float in_sample = *in;
 
@@ -140,7 +140,7 @@ void chor_ra(int va)
 	chor_wi(cho_wh);
 }
 
-void CHORUS_set_par(CHORUS_param_type_t param_type, uint32_t val)
+void CHORUS_SetParameters(CHORUS_param_type_t param_type, uint32_t val)
 {
 	switch(param_type)
 	{

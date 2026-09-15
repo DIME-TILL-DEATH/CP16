@@ -10,13 +10,13 @@
 #include "adau/adau1701.h"
 #include "periphery/gpio.h"
 
-#include "processing/amp_imp.h"
 #include "processing/chorus.h"
 #include "processing/compressor.h"
 #include "processing/delay.h"
 #include "processing/eq.h"
 #include "processing/fades.h"
 #include "processing/filters.h"
+#include "processing/pa.h"
 #include "processing/phaser.h"
 #include "processing/reverb.h"
 #include "processing/sound_processing.h"
@@ -574,13 +574,13 @@ static void gate_on_comm_handler(TReadLine *rl,
 static void gate_threshold_comm_handler(TReadLine *rl,
 		TReadLine::const_symbol_type_ptr_t *args, const size_t count) {
 	default_param_handler(&current_preset.gate.threshold, rl, args, count);
-	gate_par(current_preset.gate.threshold << 8);
+	GATE_SetParameter(current_preset.gate.threshold << 8);
 }
 
 static void gate_decay_comm_handler(TReadLine *rl,
 		TReadLine::const_symbol_type_ptr_t *args, const size_t count) {
 	default_param_handler(&current_preset.gate.decay, rl, args, count);
-	gate_par(1 | (current_preset.gate.decay << 8));
+	GATE_SetParameter(1 | (current_preset.gate.decay << 8));
 }
 
 static void compressor_on_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count)
@@ -591,12 +591,12 @@ static void compressor_on_comm_handler(TReadLine *rl, TReadLine::const_symbol_ty
 static void compressor_sustain_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count)
 {
 	default_param_handler(&current_preset.compressor.sustain, rl, args, count);
-	comp_par(0 | (current_preset.compressor.sustain << 8));
+	COMPRESSOR_SetParameter(0 | (current_preset.compressor.sustain << 8));
 }
 
 static void compressor_volume_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count){
 	default_param_handler(&current_preset.compressor.volume, rl, args, count);
-	comp_par(2 | (current_preset.compressor.volume << 8));
+	COMPRESSOR_SetParameter(2 | (current_preset.compressor.volume << 8));
 }
 
 static void preamp_on_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count){
@@ -641,7 +641,7 @@ static void amp_slave_command_handler(TReadLine *rl, TReadLine::const_symbol_typ
 
 static void amp_type_command_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count) {
 	default_param_handler(&current_preset.power_amp.type, rl, args, count);
-	pa_update_coefficients(current_preset.power_amp.type);
+	PA_UpdateCoefficients(current_preset.power_amp.type);
 }
 
 static void presence_on_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count) {
@@ -726,19 +726,19 @@ static void tremolo_on_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_
 static void tremolo_rate_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count)
 {
 	default_param_handler(&current_preset.tremolo.rate, rl, args, count);
-	TREMOLO_set_par(TREMOLO_RATE, current_preset.tremolo.rate);
+	TREMOLO_SetParameters(TREMOLO_RATE, current_preset.tremolo.rate);
 }
 
 static void tremolo_depth_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count)
 {
 	default_param_handler(&current_preset.tremolo.depth, rl, args, count);
-	TREMOLO_set_par(TREMOLO_DEPTH, current_preset.tremolo.depth);
+	TREMOLO_SetParameters(TREMOLO_DEPTH, current_preset.tremolo.depth);
 }
 
 static void tremolo_form_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count)
 {
 	default_param_handler(&current_preset.tremolo.form, rl, args, count);
-	TREMOLO_set_par(TREMOLO_FORM, current_preset.tremolo.form);
+	TREMOLO_SetParameters(TREMOLO_FORM, current_preset.tremolo.form);
 }
 
 static void chorus_on_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count)
@@ -749,25 +749,25 @@ static void chorus_on_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_p
 static void chorus_mix_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count)
 {
 	default_param_handler(&current_preset.chorus.mix, rl, args, count);
-	CHORUS_set_par(CHORUS_MIX, current_preset.chorus.mix);
+	CHORUS_SetParameters(CHORUS_MIX, current_preset.chorus.mix);
 }
 
 static void chorus_rate_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count)
 {
 	default_param_handler(&current_preset.chorus.rate, rl, args, count);
-	CHORUS_set_par(CHORUS_RATE, current_preset.chorus.rate);
+	CHORUS_SetParameters(CHORUS_RATE, current_preset.chorus.rate);
 }
 
 static void chorus_width_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count)
 {
 	default_param_handler(&current_preset.chorus.width, rl, args, count);
-	CHORUS_set_par(CHORUS_WIDTH, current_preset.chorus.width);
+	CHORUS_SetParameters(CHORUS_WIDTH, current_preset.chorus.width);
 }
 
 static void chorus_hpf_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count)
 {
 	default_param_handler(&current_preset.chorus.hpf, rl, args, count);
-	CHORUS_set_par(CHORUS_HPF, current_preset.chorus.hpf);
+	CHORUS_SetParameters(CHORUS_HPF, current_preset.chorus.hpf);
 }
 
 static void phaser_on_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count)
@@ -778,37 +778,37 @@ static void phaser_on_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_p
 static void phaser_mix_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count)
 {
 	default_param_handler(&current_preset.phaser.mix, rl, args, count);
-	PHASER_set_par(PHASER_MIX, current_preset.phaser.mix);
+	PHASER_SetParameters(PHASER_MIX, current_preset.phaser.mix);
 }
 
 static void phaser_rate_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count)
 {
 	default_param_handler(&current_preset.phaser.rate, rl, args, count);
-	PHASER_set_par(PHASER_RATE, current_preset.phaser.rate);
+	PHASER_SetParameters(PHASER_RATE, current_preset.phaser.rate);
 }
 
 static void phaser_width_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count)
 {
 	default_param_handler(&current_preset.phaser.width, rl, args, count);
-	PHASER_set_par(PHASER_WIDTH, current_preset.phaser.width);
+	PHASER_SetParameters(PHASER_WIDTH, current_preset.phaser.width);
 }
 
 static void phaser_center_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count)
 {
 	default_param_handler(&current_preset.phaser.center, rl, args, count);
-	PHASER_set_par(PHASER_CENTER, current_preset.phaser.center);
+	PHASER_SetParameters(PHASER_CENTER, current_preset.phaser.center);
 }
 
 static void phaser_feedback_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count)
 {
 	default_param_handler(&current_preset.phaser.feedback, rl, args, count);
-	PHASER_set_par(PHASER_FEEDBACK, current_preset.phaser.feedback);
+	PHASER_SetParameters(PHASER_FEEDBACK, current_preset.phaser.feedback);
 }
 
 static void phaser_stages_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count)
 {
 	default_param_handler(&current_preset.phaser.stages, rl, args, count);
-	PHASER_set_par(PHASER_STAGES, current_preset.phaser.stages);
+	PHASER_SetParameters(PHASER_STAGES, current_preset.phaser.stages);
 }
 
 static void early_on_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count)
@@ -835,7 +835,7 @@ static void delay_on_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_pt
 static void delay_mix_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count)
 {
 	default_param_handler(&current_preset.delay.mix, rl, args, count);
-	DELAY_set_par(DELAY_MIX, current_preset.delay.mix);
+	DELAY_SetParameters(DELAY_MIX, current_preset.delay.mix);
 }
 
 static void delay_time_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count)
@@ -846,7 +846,7 @@ static void delay_time_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_
 		{
 			char *end;
 			current_preset.delay.time = kgp_sdk_libc::strtol(args[1], &end, 16);
-			DELAY_set_par(DELAY_TIME, current_preset.delay.time);
+			DELAY_SetParameters(DELAY_TIME, current_preset.delay.time);
 		}
 		msg_console("%s %s\n", args[0], args[1]);
 	}
@@ -855,19 +855,19 @@ static void delay_time_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_
 static void delay_feedback_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count)
 {
 	default_param_handler(&current_preset.delay.feedback, rl, args, count);
-	DELAY_set_par(DELAY_FEEDBACK, current_preset.delay.feedback);
+	DELAY_SetParameters(DELAY_FEEDBACK, current_preset.delay.feedback);
 }
 
 static void delay_hpf_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count)
 {
 	default_param_handler(&current_preset.delay.hpf, rl, args, count);
-	DELAY_set_par(DELAY_HPF, current_preset.delay.hpf);
+	DELAY_SetParameters(DELAY_HPF, current_preset.delay.hpf);
 }
 
 static void delay_lpf_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count)
 {
 	default_param_handler(&current_preset.delay.lpf, rl, args, count);
-	DELAY_set_par(DELAY_LPF, current_preset.delay.lpf);
+	DELAY_SetParameters(DELAY_LPF, current_preset.delay.lpf);
 }
 //-------------------------------------------SERVICE COMMAND HANDLERS--------------------------------------------------------------------
 static void fs_format_command_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count)

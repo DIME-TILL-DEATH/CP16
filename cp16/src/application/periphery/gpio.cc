@@ -57,6 +57,8 @@ void HW_ExtiInit()
 	EXTI_InitTypeDef exti;
 	EXTI_StructInit(&exti);
 
+	RCC_APB2PeriphClockCmd(RCC_APB2Periph_SYSCFG, ENABLE);
+
 	exti.EXTI_Mode = EXTI_Mode_Interrupt;
 	exti.EXTI_Trigger = EXTI_Trigger_Rising_Falling;
 	exti.EXTI_LineCmd = ENABLE;
@@ -77,6 +79,8 @@ void HW_ExtiInit()
 	EXTI_Init(&exti);
 	EXTI_ClearFlag(EXTI_Line11);
 
+	NVIC_PriorityGroupConfig(NVIC_PriorityGroup_4);
+
 	NVIC_InitTypeDef NVIC_InitStructure;
 	NVIC_InitStructure.NVIC_IRQChannelCmd = ENABLE;
 	NVIC_InitStructure.NVIC_IRQChannelPreemptionPriority = 15;
@@ -91,11 +95,10 @@ void HW_ExtiInit()
 	NVIC_InitStructure.NVIC_IRQChannel = EXTI15_10_IRQn;
 	NVIC_Init(&NVIC_InitStructure);
 
+	/* Keep IRQs disabled by default; enable when ready elsewhere in code */
 	NVIC_DisableIRQ(EXTI0_IRQn);
 	NVIC_DisableIRQ(EXTI1_IRQn);
 	NVIC_DisableIRQ(EXTI15_10_IRQn);
-
-	NVIC_PriorityGroupConfig(NVIC_PriorityGroup_4);
 
 	SYSCFG_EXTILineConfig(EXTI_PortSourceGPIOB, EXTI_PinSource0);
 	SYSCFG_EXTILineConfig(EXTI_PortSourceGPIOB, EXTI_PinSource1);

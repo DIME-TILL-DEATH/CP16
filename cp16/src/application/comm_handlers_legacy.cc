@@ -12,10 +12,10 @@
 #include "preset.h"
 #include "eeprom.h"
 
-#include "processing/amp_imp.h"
 #include "processing/compressor.h"
 #include "processing/eq.h"
 #include "processing/filters.h"
+#include "processing/pa.h"
 #include "processing/reverb.h"
 #include "processing/sound_processing.h"
 

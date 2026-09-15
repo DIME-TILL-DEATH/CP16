@@ -1,12 +1,5 @@
-/*
- * delay.h
- *
- *  Created on: Jan 16, 2025
- *      Author: dime
- */
-
-#ifndef SRC_APPLICATION_PROCESSING_DELAY_H_
-#define SRC_APPLICATION_PROCESSING_DELAY_H_
+#ifndef _PROCESSING_DELAY_H_
+#define _PROCESSING_DELAY_H_
 
 #include "preset.h"
 
@@ -19,11 +12,9 @@ typedef enum
 	DELAY_LPF
 }DELAY_param_type_t;
 
-void DELAY_init();
-void DELAY_process(float* inl , float* inr, float* outl, float* outr);
-void DELAY_set_par(DELAY_param_type_t param_type, uint32_t val);
-void DELAY_mem_clear();
+void DELAY_Init();
+void DELAY_Process(float* inl , float* inr, float* outl, float* outr);
+void DELAY_SetParameters(DELAY_param_type_t param_type, uint32_t val);
+void DELAY_MemClear();
 
-extern preset_data_t current_preset;
-
-#endif /* SRC_APPLICATION_PROCESSING_DELAY_H_ */
+#endif /* _PROCESSING_DELAY_H_ */

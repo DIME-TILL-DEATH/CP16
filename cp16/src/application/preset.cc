@@ -9,13 +9,13 @@
 #include "processing/sound_processing.h"
 #include "processing/eq.h"
 #include "processing/fades.h"
-#include "processing/amp_imp.h"
 #include "processing/chorus.h"
 #include "processing/compressor.h"
 #include "processing/delay.h"
 #include "processing/eq.h"
 #include "processing/fades.h"
 #include "processing/filters.h"
+#include "processing/pa.h"
 #include "processing/phaser.h"
 #include "processing/sound_processing.h"
 #include "processing/tremolo.h"
@@ -230,11 +230,11 @@ void PRESET_SetDspParameters()
 	processing_params.preset_volume = powf(current_preset.volume, 2.0f) * (1.0f / powf(31.0f, 2.0f));
 	processing_params.ir_send_volume = powf(current_preset.ir_send_level, 2.0f) * (1.0f / powf(31.0f, 2.0f));
 
-	gate_par(current_preset.gate.threshold << 8);
-	gate_par(1 | (current_preset.gate.decay << 8));
+	GATE_SetParameter(current_preset.gate.threshold << 8);
+	GATE_SetParameter(1 | (current_preset.gate.decay << 8));
 
-	comp_par(0 | (current_preset.compressor.sustain << 8));
-	comp_par(2 | (current_preset.compressor.volume << 8));
+	COMPRESSOR_SetParameter(0 | (current_preset.compressor.sustain << 8));
+	COMPRESSOR_SetParameter(2 | (current_preset.compressor.volume << 8));
 
 	processing_params.pream_vol = powf(current_preset.preamp.volume, 2.0f)* (1.0f / powf(31.0f, 2.0f));
 	preamp_param(PREAMP_LOW, current_preset.preamp.low);
@@ -243,33 +243,33 @@ void PRESET_SetDspParameters()
 
 	processing_params.amp_vol = powf(current_preset.power_amp.volume, 2.0f)* (10.0f / powf(31.0f, 2.0f)) + 1.0f;
 	processing_params.amp_slave = powf(current_preset.power_amp.slave, 4.0f)* (0.99f / powf(31.0f, 4.0f)) + 0.01f;
-	pa_update_coefficients(current_preset.power_amp.type);
+	PA_UpdateCoefficients(current_preset.power_amp.type);
 	set_shelf(current_preset.power_amp.presence_vol * (31.0f / 31.0f));
 
 	parametricEq0.recalcCoefficients();
 	parametricEq1.recalcCoefficients();
 
-	TREMOLO_set_par(TREMOLO_DEPTH, current_preset.tremolo.depth);
-	TREMOLO_set_par(TREMOLO_RATE, current_preset.tremolo.rate);
-	TREMOLO_set_par(TREMOLO_FORM, current_preset.tremolo.form);
+	TREMOLO_SetParameters(TREMOLO_DEPTH, current_preset.tremolo.depth);
+	TREMOLO_SetParameters(TREMOLO_RATE, current_preset.tremolo.rate);
+	TREMOLO_SetParameters(TREMOLO_FORM, current_preset.tremolo.form);
 
-	CHORUS_set_par(CHORUS_MIX, current_preset.chorus.mix);
-	CHORUS_set_par(CHORUS_RATE, current_preset.chorus.rate);
-	CHORUS_set_par(CHORUS_WIDTH, current_preset.chorus.width);
-	CHORUS_set_par(CHORUS_HPF, current_preset.chorus.hpf);
+	CHORUS_SetParameters(CHORUS_MIX, current_preset.chorus.mix);
+	CHORUS_SetParameters(CHORUS_RATE, current_preset.chorus.rate);
+	CHORUS_SetParameters(CHORUS_WIDTH, current_preset.chorus.width);
+	CHORUS_SetParameters(CHORUS_HPF, current_preset.chorus.hpf);
 
-	PHASER_set_par(PHASER_MIX, current_preset.phaser.mix);
-	PHASER_set_par(PHASER_FEEDBACK, current_preset.phaser.feedback);
-	PHASER_set_par(PHASER_RATE, current_preset.phaser.rate);
-	PHASER_set_par(PHASER_WIDTH, current_preset.phaser.width);
-	PHASER_set_par(PHASER_CENTER, current_preset.phaser.center);
-	PHASER_set_par(PHASER_STAGES, current_preset.phaser.stages);
+	PHASER_SetParameters(PHASER_MIX, current_preset.phaser.mix);
+	PHASER_SetParameters(PHASER_FEEDBACK, current_preset.phaser.feedback);
+	PHASER_SetParameters(PHASER_RATE, current_preset.phaser.rate);
+	PHASER_SetParameters(PHASER_WIDTH, current_preset.phaser.width);
+	PHASER_SetParameters(PHASER_CENTER, current_preset.phaser.center);
+	PHASER_SetParameters(PHASER_STAGES, current_preset.phaser.stages);
 
-	DELAY_set_par(DELAY_TIME, current_preset.delay.time);
-	DELAY_set_par(DELAY_MIX, current_preset.delay.mix);
-	DELAY_set_par(DELAY_FEEDBACK, current_preset.delay.feedback);
-	DELAY_set_par(DELAY_HPF, current_preset.delay.hpf);
-	DELAY_set_par(DELAY_LPF, current_preset.delay.lpf);
+	DELAY_SetParameters(DELAY_TIME, current_preset.delay.time);
+	DELAY_SetParameters(DELAY_MIX, current_preset.delay.mix);
+	DELAY_SetParameters(DELAY_FEEDBACK, current_preset.delay.feedback);
+	DELAY_SetParameters(DELAY_HPF, current_preset.delay.hpf);
+	DELAY_SetParameters(DELAY_LPF, current_preset.delay.lpf);
 
 	processing_params.ear_vol = current_preset.reverb.volume * (1.0 / 31.0);
 

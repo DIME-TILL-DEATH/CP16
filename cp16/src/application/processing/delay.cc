@@ -1,8 +1,8 @@
-#include "../processing/delay.h"
+#include "processing/delay.h"
 
-#include "../processing/fx_sin.h"
-#include "../processing/simple_filter.h"
-#include "appdefs.h"
+#include "processing/fx_sin.h"
+#include "processing/simple_filter.h"
+
 #include "vdt/vdt.h"
 
 
@@ -46,9 +46,9 @@ float fr;
 
 PassFilt delay_aafilt;
 
-void DELAY_init()
+void DELAY_Init()
 {
-	DELAY_mem_clear();
+	DELAY_MemClear();
 	delay_aafilt.SetLPF(10000);
 }
 
@@ -68,7 +68,7 @@ void SetHPF_d(float fCut)
 
 #define DECIMATION_COEFFICIENT 2
 uint8_t decimation_counter = 0;
-void DELAY_process(float* inl , float* inr, float* outl, float* outr)
+void DELAY_Process(float* inl , float* inr, float* outl, float* outr)
 {
 	float in = delay_aafilt.process(*inl, 3);
 	if(decimation_counter == DECIMATION_COEFFICIENT-1)
@@ -133,7 +133,7 @@ void DELAY_process(float* inl , float* inr, float* outl, float* outr)
 	}
 }
 
-void DELAY_set_par(DELAY_param_type_t param_type, uint32_t val)
+void DELAY_SetParameters(DELAY_param_type_t param_type, uint32_t val)
 {
 	switch(param_type)
 	{
@@ -161,7 +161,7 @@ void DELAY_set_par(DELAY_param_type_t param_type, uint32_t val)
 	}
 }
 
-void DELAY_mem_clear()
+void DELAY_MemClear()
 {
 	kgp_sdk_libc::memset(del_buf, 0, DELAY_BUFF_SIZE);
 }

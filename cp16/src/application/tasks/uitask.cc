@@ -46,14 +46,17 @@ void TUITask::Code()
 
 	while (1)
 	{
-		if(!m_usbDeviceInitiated && TIOTask::isUsbCableConnected())
+		if(!m_usbDeviceInitiated)
 		{
-			if(m_usbMode == TUsbTask::mCDC)
-				ConsoleTask->SetIo(&cdc_io);
+			if(TIOTask::isUsbCableConnected())
+			{
+				if(m_usbMode == TUsbTask::mCDC)
+					ConsoleTask->SetIo(&cdc_io);
 
-			UsbTask =  new TUsbTask(m_usbMode);
-			UsbTask->Create("USB", 10*configMINIMAL_STACK_SIZE, 0);
-			m_usbDeviceInitiated = true;
+				UsbTask =  new TUsbTask(m_usbMode);
+				UsbTask->Create("USB", 10*configMINIMAL_STACK_SIZE, 0);
+				m_usbDeviceInitiated = true;
+			}
 		}
 		else
 		{

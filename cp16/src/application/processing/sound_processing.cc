@@ -1,8 +1,8 @@
 #include "sound_processing.h"
 
 #include "adau/adau1701.h"
+#include "pa.h"
 
-#include "processing/amp_imp.h"
 #include "processing/chorus.h"
 #include "processing/compressor.h"
 #include "processing/delay.h"
@@ -83,12 +83,12 @@ volatile uint8_t rev_en1 = 0;
 PassFilt ir_aafilter;
 void DSP_init()
 {
-	gate_change_preset();
-	compressor_init();
-	compressor_change_preset(0, 0);
+	GATE_ChangePreset();
+	COMPRESSOR_Init();
+	COMPRESSOR_ChangePreset(0, 0);
 
-	PA_init();
-	DELAY_init();
+	PA_Init();
+	DELAY_Init();
 
 	ir_aafilter.SetLPF(11000);
 
@@ -245,7 +245,7 @@ extern "C" void DMA1_Stream3_IRQHandler()
 		if(fabs(processing_samples[i]) > 0.9486f) inClipCounter++;
 
 		if (current_preset.gate.on)
-			gate_buf[i] = gate_out(processing_samples[i]);
+			gate_buf[i] = GATE_Out(processing_samples[i]);
 		else
 			gate_buf[i] = 1.0f;
 
@@ -396,10 +396,10 @@ void __RAMFUNC__ compressor_processing_stage(float *in_samples, float *out_sampl
 {
 	//------------------------------------Compressor-----------------------------------------
 
-	if (current_preset.compressor.on)
+		if (current_preset.compressor.on)
 	{
 		for (uint8_t i = 0; i < BLOCK_SIZE; i++)
-			out_samples[i] = compr_out(in_samples[i]);
+			out_samples[i] = COMPRESSOR_Out(in_samples[i]);
 	}
 }
 
@@ -477,8 +477,8 @@ void __RAMFUNC__ tremolo_processing_stage(float *in_samples, float *out_samples)
 	{
 		for (uint8_t i = 0; i < BLOCK_SIZE; i++)
 		{
-			TREMOLO_step();
-			out_samples[i] = in_samples[i] * TREMOLO_get_volume();
+			TREMOLO_Step();
+			out_samples[i] = in_samples[i] * TREMOLO_GetVolume();
 		}
 	}
 }
@@ -489,7 +489,7 @@ void __RAMFUNC__ chorus_processing_stage(float *in_samples, float *out_samples)
 	{
 		for (uint8_t i = 0; i < BLOCK_SIZE; i++)
 		{
-			CHORUS_process(&in_samples[i], &out_samples[i]);
+			CHORUS_Process(&in_samples[i], &out_samples[i]);
 		}
 	}
 }
@@ -500,7 +500,7 @@ void __RAMFUNC__ phaser_processing_stage(float *in_samples, float *out_samples)
 	{
 		for (uint8_t i = 0; i < BLOCK_SIZE; i++)
 		{
-			PHASER_process(&in_samples[i], &out_samples[i]);
+			PHASER_Process(&in_samples[i], &out_samples[i]);
 		}
 	}
 }
@@ -573,7 +573,7 @@ void __RAMFUNC__ delay_processing_stage(float *in_l_samples, float *in_r_samples
 	{
 		if(current_preset.delay.on)
 		{
-			DELAY_process(&in_l_samples[i], &in_r_samples[i], &out_l_samples[i], &out_r_samples[i]);
+			DELAY_Process(&in_l_samples[i], &in_r_samples[i], &out_l_samples[i], &out_r_samples[i]);
 		}
 		else
 		{

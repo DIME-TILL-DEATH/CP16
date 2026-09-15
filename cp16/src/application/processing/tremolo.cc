@@ -19,7 +19,7 @@ inline float dist_sin( float in)
 }
 volatile uint32_t fl_tr1;
 
-void TREMOLO_step(void)
+void TREMOLO_Step(void)
 {
 	tr_phase += tr_rate;
 	if(tr_phase > 1.0f) tr_phase = 0.0f;
@@ -30,7 +30,7 @@ void TREMOLO_step(void)
 	trem_vl= 1.5f - tr_gen * trem_int;
 }
 
-void TREMOLO_set_par(TREMOLO_param_type_t param_type, uint32_t val)
+void TREMOLO_SetParameters(TREMOLO_param_type_t param_type, uint32_t val)
 {
 	switch(param_type)
 	{
@@ -40,7 +40,7 @@ void TREMOLO_set_par(TREMOLO_param_type_t param_type, uint32_t val)
 	}
 }
 
-float TREMOLO_get_volume(void)
+float TREMOLO_GetVolume(void)
 {
 	if(current_preset.tremolo.on)
 	{

@@ -7,8 +7,8 @@
 
 extern arm_fir_instance_f32 pa_instance;
 
-void PA_init();
-void pa_update_coefficients(uint8_t amp_type);
+void PA_Init();
+void PA_UpdateCoefficients(uint8_t amp_type);
 
 static constexpr float PP_6L6[512] =
 {

@@ -1,26 +1,19 @@
-/*
- * amp_imp.cc
- *
- *  Created on: Oct 29, 2024
- *      Author: dime
- */
+#include "pa.h"
 
-#include "../processing/amp_imp.h"
-
-#include "../adau/adau1701.h"
-#include "../processing/sound_processing.h"
+#include "adau/adau1701.h"
+#include "processing/sound_processing.h"
 
 arm_fir_instance_f32 pa_instance;
 
 float __CCM_BSS__ coeff_pa[TAPS_PA_FIR];
 float __CCM_BSS__ pa_state[TAPS_PA_FIR + BLOCK_SIZE -1];
 
-void PA_init()
+void PA_Init()
 {
 	arm_fir_init_f32(&pa_instance, TAPS_PA_FIR, coeff_pa, pa_state, BLOCK_SIZE);
 }
 
-void pa_update_coefficients(uint8_t amp_type)
+void PA_UpdateCoefficients(uint8_t amp_type)
 {
 	int a = TAPS_PA_FIR - 1;
 

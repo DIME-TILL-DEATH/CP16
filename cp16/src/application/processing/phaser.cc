@@ -20,7 +20,7 @@ int phas_type = 3;
 float ph_wet;
 uint8_t ph_st[3] = {3, 5, 7};
 
-void PHASER_process(float* in, float* out)
+void PHASER_Process(float* in, float* out)
 {
 	float in_smpl = *in;
 
@@ -62,7 +62,7 @@ void PHASER_process(float* in, float* out)
 	*out += phaser_mem[11] * ph_wet;
 }
 
-void PHASER_set_par(PHASER_param_type_t param_type, uint32_t val)
+void PHASER_SetParameters(PHASER_param_type_t param_type, uint32_t val)
 {
 	switch(param_type)
 	{

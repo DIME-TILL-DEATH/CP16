@@ -13,8 +13,8 @@ typedef enum
 	PHASER_STAGES
 }PHASER_param_type_t;
 
-void PHASER_process(float* in, float* out);
-void PHASER_set_par(PHASER_param_type_t param_type, uint32_t val);
+void PHASER_Process(float* in, float* out);
+void PHASER_SetParameters(PHASER_param_type_t param_type, uint32_t val);
 
 extern preset_data_t current_preset;
 

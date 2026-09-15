@@ -57,8 +57,8 @@ int tknee;
 int peak;
 int clipping;
 
-void comp_par(uint32_t val);
-void compressor_init(void) {
+void COMPRESSOR_SetParameter(uint32_t val);
+void COMPRESSOR_Init(void) {
 	lvolume = 0.0f;
 	lvolume_db = 0.0f;
 	tthreshold = -24;
@@ -84,7 +84,7 @@ void compressor_init(void) {
 
 	uint8_t a[5] = { 10, 64, 20, 0, 0 };
 	for (uint8_t i = 0; i < 5; i++)
-		comp_par(i | (a[i] << 8));
+		COMPRESSOR_SetParameter(i | (a[i] << 8));
 }
 void Compressor_Change(int np, int value) {
 	switch (np) {
@@ -129,7 +129,7 @@ void Compressor_Change(int np, int value) {
 	outlevel = dB2rap((float) toutput) * makeuplin * 0.05f;
 }
 float bu[512];
-void compressor_change_preset(int dgui, int npreset) {
+void COMPRESSOR_ChangePreset(int dgui, int npreset) {
 	for (int i = 0; i < 512; i++)
 		bu[i] = 0.0f;
 	//thres,ratio,out,attak,relise,aout,knee,stereo,peak
@@ -142,7 +142,7 @@ void compressor_change_preset(int dgui, int npreset) {
 uint16_t bu_po;
 volatile float bu_add = 0.0f;
 //---------------------------------------------Compressor---------------------------------------------------------
-float compr_out(float efxout) {
+float COMPRESSOR_Out(float efxout) {
 	bu_add -= bu[bu_po];
 	bu[bu_po] = efxout * efxout;
 	bu_add += bu[bu_po++];
@@ -251,7 +251,7 @@ void Gate_Change(int np, int value) {
 		break;
 	}
 }
-void gate_change_preset(void) {
+void GATE_ChangePreset(void) {
 	env = 0.0f;
 	gate = 0.0f;
 	state = CLOSED;
@@ -260,7 +260,7 @@ void gate_change_preset(void) {
 	for (int n = 0; n < 2; n++)
 		Gate_Change(n, presets[n]);
 }
-float gate_out(float efxout) {
+float GATE_Out(float efxout) {
 	float sum;
 	sum = fabsf(efxout);
 	if (sum > env)
@@ -299,7 +299,7 @@ float gate_out(float efxout) {
 	}
 	return gate;
 }
-void gate_par(uint32_t val) {
+void GATE_SetParameter(uint32_t val) {
 	uint32_t va = val >> 8;
 	val &= 0xff;
 
@@ -313,7 +313,7 @@ void gate_par(uint32_t val) {
 	}
 }
 
-void comp_par(uint32_t val) {
+void COMPRESSOR_SetParameter(uint32_t val) {
 	uint32_t va = val >> 8;
 	val &= 0xff;
 	switch (val & 0xff) {
