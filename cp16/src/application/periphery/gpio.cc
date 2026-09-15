@@ -119,6 +119,9 @@ void GPIO_ResetTestPin()
 
 void pinInterrupt()
 {
+
+	if(isPresetSwitching) return;
+
 	BaseType_t  HigherPriorityTaskWoken;
 
 #ifdef __LA3_MOD__

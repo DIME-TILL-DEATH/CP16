@@ -1,19 +1,12 @@
-/*
- * fades.h
- *
- *  Created on: Oct 15, 2024
- *      Author: dime
- */
+#ifndef _PROCESSING_FADES_H_
+#define _PROCESSING_FADES_H_
 
-#ifndef SRC_APPLICATION_FADES_H_
-#define SRC_APPLICATION_FADES_H_
-
-void calc_fade_step();
-void fade_out();
-void fade_in();
-bool is_fade_complete();
-float get_fade_coef();
+void FADES_CalcFadeStep();
+void FADES_Out();
+void FADES_In();
+bool FADES_isComplete();
+float FADES_GetCoefficient();
 
 
 
-#endif /* SRC_APPLICATION_FADES_H_ */
+#endif /* _PROCESSING_FADES_H_ */

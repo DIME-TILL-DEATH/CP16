@@ -224,9 +224,6 @@ extern "C" void DMA1_Stream3_IRQHandler()
 
 	uint8_t base_address = dma_ht_fl * BLOCK_SIZE;
 
-	if(isPresetSwitching) return;
-
-	calc_fade_step();
 
 	//=============================================AUX samples==========================================
 	int8_t aux_smpl_wr_ptr = aux_smpl_rd_ptr - BLOCK_SIZE;
@@ -239,6 +236,16 @@ extern "C" void DMA1_Stream3_IRQHandler()
 		kgp_sdk_libc::memcpy(&aux_samples[aux_smpl_wr_ptr], &buf_aux_samples[i], 5);
 		aux_smpl_wr_ptr++;
 		if(aux_smpl_wr_ptr == 2 * BLOCK_SIZE) aux_smpl_wr_ptr = 0;
+	}
+
+	if(isPresetSwitching)
+	{
+		for(int i=0; i < BLOCK_SIZE; i++)
+		{
+			dac_data[base_address + i].left.sample = 0;
+			dac_data[base_address + i].right.sample = 0;
+		}
+		return;
 	}
 	//---------------------------Input sample convert------------------------------------
 	for (uint8_t i = 0; i < BLOCK_SIZE; i++)
@@ -263,8 +270,9 @@ extern "C" void DMA1_Stream3_IRQHandler()
 			SpectrumBuffsUpdate(processing_samples[i]);
 		}
 
-		processing_samples[i] *= get_fade_coef();
-		ir_samples[i] *= get_fade_coef();
+		FADES_CalcFadeStep();
+		processing_samples[i] *= FADES_GetCoefficient();
+		ir_samples[i] *= FADES_GetCoefficient();
 	}
 
 	//---------------------------------------------Processing------------------------------------
@@ -300,10 +308,11 @@ extern "C" void DMA1_Stream3_IRQHandler()
 		//----------------------------------Out conversion-----------------------------------------------
 		bool outClippedL, outClippedR;
 
+
 		ccl[i] = out_clip(out_sampleL[i] * processing_params.preset_volume,
-				&outClippedL) * 8388607.0f * get_fade_coef(); // 8388607 = 0x7FFFFF
+				&outClippedL) * 8388607.0f * FADES_GetCoefficient(); // 8388607 = 0x7FFFFF
 		ccr[i] = out_clip(out_sampleR[i] * processing_params.preset_volume,
-				&outClippedR) * 8388607.0f * get_fade_coef();
+				&outClippedR) * 8388607.0f * FADES_GetCoefficient();
 
 		switch (system_parameters.output_mode)
 		{
@@ -315,13 +324,12 @@ extern "C" void DMA1_Stream3_IRQHandler()
 			ccr[i] = -ccl[i];
 			break;
 		case MONITOR:
-			ccl[i] = out_clip(mon_sample[i] * processing_params.preset_volume, &outClippedL) * 8388607.0f * get_fade_coef();
+			ccl[i] = out_clip(mon_sample[i] * processing_params.preset_volume, &outClippedL) * 8388607.0f * FADES_GetCoefficient();
 			break;
 		}
 
 		dac_data[base_address + i].left.sample = ror16((uint32_t)(ccl[i] << 8));
-		dac_data[base_address + i].right.sample = ror16(
-				(uint32_t)(ccr[i] << 8));
+		dac_data[base_address + i].right.sample = ror16((uint32_t)(ccr[i] << 8));
 
 		if (outClippedL)
 		{

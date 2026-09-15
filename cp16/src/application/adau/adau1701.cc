@@ -62,14 +62,24 @@ void ADAU_PendingTransmit(uint16_t address, uint8_t* data, uint32_t size)
 
 void ADAU_Run(void)
 {
+	NVIC_DisableIRQ(SPI2_IRQn);
+	while(SPI_I2S_GetFlagStatus(adau_com_spi, SPI_I2S_FLAG_BSY) == 1); //wait for SPI complete action
+
 	uint8_t sig_run[]={0, 0x1c};
 	ADAU_PendingTransmit(DSP_CTRL_ADDRESS, (uint8_t*)sig_run, 2);
+
+	NVIC_EnableIRQ(SPI2_IRQn);
 }
 
 void ADAU_Mute(void)
 {
+	NVIC_DisableIRQ(SPI2_IRQn);
+	while(SPI_I2S_GetFlagStatus(adau_com_spi, SPI_I2S_FLAG_BSY) == 1); //wait for SPI complete action
+
 	uint8_t sig_mute[]={0, 0x14};
 	ADAU_PendingTransmit(DSP_CTRL_ADDRESS, (uint8_t*)sig_mute, 2);
+
+	NVIC_EnableIRQ(SPI2_IRQn);
 }
 
 void ADAU_Clear(void)

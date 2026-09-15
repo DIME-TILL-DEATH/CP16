@@ -523,12 +523,12 @@ static void tuner_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t
 		char* end;
 		if(kgp_sdk_libc::strtol(args[1], &end, 16) > 0)
 		{
-			fade_out();
-			while (!is_fade_complete());
+			FADES_Out();
+			while (!FADES_isComplete());
 		}
 		else
 		{
-			fade_in();
+			FADES_In();
 		}
 	}
 	default_param_handler(&tuner_use, rl, args, count);
@@ -872,8 +872,8 @@ static void delay_lpf_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_p
 //-------------------------------------------SERVICE COMMAND HANDLERS--------------------------------------------------------------------
 static void fs_format_command_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count)
 {
-	fade_out();
-	while (!is_fade_complete()) {
+	FADES_Out();
+	while (!FADES_isComplete()) {
 	};
 	ADAU_Mute();
 	NVIC_DisableIRQ (DMA1_Stream3_IRQn);
@@ -884,9 +884,9 @@ static void fs_format_command_handler(TReadLine *rl, TReadLine::const_symbol_typ
 }
 
 static void fw_update_command_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count) {
-	fade_out();
+	FADES_Out();
 	ADAU_Mute();
-	while (!is_fade_complete()) {
+	while (!FADES_isComplete()) {
 	};
 	NVIC_DisableIRQ (DMA1_Stream3_IRQn);
 	NVIC_DisableIRQ (SPI2_IRQn);

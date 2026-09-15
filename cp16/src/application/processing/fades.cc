@@ -1,17 +1,10 @@
-/*
- * fades.cc
- *
- *  Created on: Oct 15, 2024
- *      Author: dime
- */
-
-#include "../processing/fades.h"
+#include "processing/fades.h"
 
 bool fade_processing = false;
 bool is_fade_direction_down;
 float fade_coef = 1.0f;
 
-void calc_fade_step()
+void FADES_CalcFadeStep()
 {
 	if (!fade_processing)
 		return;
@@ -20,7 +13,7 @@ void calc_fade_step()
 	{
 		if(fade_coef > 0.0f)
 		{
-			fade_coef -= 0.1f;
+			fade_coef -= 0.02f;
 		}
 		else
 		{
@@ -32,7 +25,7 @@ void calc_fade_step()
 	{
 		if(fade_coef < 1.0f)
 		{
-			fade_coef += 0.1f;
+			fade_coef += 0.02f;
 		}
 		else
 		{
@@ -42,23 +35,25 @@ void calc_fade_step()
 	}
 }
 
-void fade_out()
+void FADES_Out()
 {
 	fade_processing = true;
 	is_fade_direction_down = true;
 }
 
-void fade_in()
+void FADES_In()
 {
 	fade_processing = true;
 	is_fade_direction_down = false;
 }
 
-bool is_fade_complete() {
+bool FADES_isComplete()
+{
 	return !fade_processing;
 }
 
-float get_fade_coef() {
+float FADES_GetCoefficient()
+{
 	return fade_coef;
 }
 
