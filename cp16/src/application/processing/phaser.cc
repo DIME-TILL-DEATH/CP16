@@ -71,6 +71,8 @@ void PHASER_SetParameters(PHASER_param_type_t param_type, uint32_t val)
 	case PHASER_CENTER: phas_center = fast_powf((127.0f - val), 0.1f) * (0.99f/fast_powf(127.0f, 0.1f));break;
 	case PHASER_WIDTH: phas_wide = val * (1.0f/127.0f);break;
 	case PHASER_FEEDBACK: phas_fed = sqrt(val) * (0.9f/sqrt(127.0f));break;
-	case PHASER_STAGES: phas_type = ph_st[val]; break;
+	case PHASER_STAGES:
+		if (val < sizeof(ph_st) / sizeof(ph_st[0])) phas_type = ph_st[val];
+		break;
 	}
 }

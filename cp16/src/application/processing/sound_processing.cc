@@ -129,12 +129,13 @@ void DSP_init()
 
 bool DSP_set_module_to_processing_stage(DSP_module_type_t module_type, uint8_t stage_num)
 {
-	if(module_type >= DSP_module_type_t::NUM_MONO_MODULE_TYPES)
+	if (stage_num >= MAX_PROCESSING_STAGES) return false;
+	if (static_cast<unsigned>(module_type) >= NUM_MONO_MODULE_TYPES ||
+			!processing_library[module_type])
 	{
 		processing_stage[stage_num] = processing_library[BYPASS];
 		return false;
 	}
-	if(stage_num > MAX_PROCESSING_STAGES) return false;
 
 	processing_stage[stage_num] = processing_library[module_type];
 	return true;
