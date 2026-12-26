@@ -197,6 +197,8 @@ void PRESET_Change(void)
 	FADES_Out();
 	while (!FADES_isComplete());
 
+	// Leave audio muted and keep the service interface available.
+	if (!EEPROM_StorageReady()) return;
 	isPresetSwitching = true;
 
 	kgp_sdk_libc::memset(current_preset_name, 0, PRESET_NAME_LENGTH);

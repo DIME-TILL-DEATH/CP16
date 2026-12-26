@@ -2,10 +2,46 @@
 #include "AT45DB321.h"
 #include "hw_AT45DB321.h"
 
+// Fail closed after a timeout. Do not retry an uncertain page program or
+// report a healthy medium to FatFs until hardware is initialized again.
+static bool fault = false;
+
+bool AT45DB321_HasFault() { return fault; }
+
+static bool waitSpi(uint16_t flag)
+{
+	if (fault) return false;
+	for (unsigned left = 100000; left; --left)
+		if (SPI_I2S_GetFlagStatus(flash_spi, flag)) return true;
+	fault = true;
+	return false;
+}
+
+static uint16_t xSPISingleDataReadWrite(uint16_t data)
+{
+	if (!waitSpi(SPI_I2S_FLAG_TXE)) return 0;
+	SPI_I2S_SendData(flash_spi, data);
+	if (!waitSpi(SPI_I2S_FLAG_RXNE)) return 0;
+	return SPI_I2S_ReceiveData(flash_spi);
+}
+
+static void xSPIDataRead(uint8_t *dst, uint16_t count)
+{
+	for (uint16_t i = 0; i < count && !fault; ++i)
+		dst[i] = xSPISingleDataReadWrite(0xff);
+}
+
+static void xSPIDataWrite(const uint8_t *src, uint16_t count)
+{
+	for (uint16_t i = 0; i < count && !fault; ++i)
+		xSPISingleDataReadWrite(src[i]);
+}
+
 uint16_t AT45DB321_PageSize = 512;
 
 void AT45DB321_Init(void)
 {
+	fault = false;
 	  RCC_AHB1PeriphClockCmd(flash_port_rcc,ENABLE);
 	  GPIO_InitTypeDef  GPIO_InitStructure;
 	  GPIO_InitStructure.GPIO_Pin = flash_port_clk | flash_port_in | flash_port_out;
@@ -78,29 +114,20 @@ uint16_t AT45DB321_GetState(void)
 //!
 //! \param None
 //!
-//! This function is to check and wait device ready. If the device still don't get
-//! ready after 300 cycles of retry, the function will return 0 for not ready,
-//! otherwise return 1 for ready.
-//!
-//! \return 0: not ready  ;  1: ready
-//
-//*****************************************************************************
+// Polling also runs before the RTOS tick starts. Allow page erase/program
+// latency and reject a floating MISO (0xff is not a valid AT45DB321 status).
 uint8_t AT45DB321_WaitReady(void)
 {
-    uint16_t state_reg = 0x00;
-    uint16_t retry = 0;
-    do
-    {
-        state_reg = AT45DB321_GetState();
-        retry++;
-    }
-    while((state_reg & AT45DB321_IDLE) == 0 && retry < 300);
-    if(retry >= 300)return 0;
-    else return 1;
+	for (unsigned left = 50000; left && !fault; --left)
+	{
+		const uint16_t status = AT45DB321_GetState();
+		if (!fault && status != 0xff && (status & AT45DB321_IDLE)) return 1;
+	}
+	fault = true;
+	return 0;
 }
 
 //*****************************************************************************
-//
 //! \brief Main Memory Page to Buffer Transfer
 //!
 //! \param ucBufferNum specify the buffer 1 or 2 as the destination.
@@ -116,7 +143,7 @@ uint8_t AT45DB321_WaitReady(void)
 
 void AT45DB321_Mm_to_Buf(uint16_t ucBufferNum, uint16_t usPageAddr)
 {
-    while(!AT45DB321_WaitReady());
+    if (!AT45DB321_WaitReady()) return;
     if (usPageAddr < AT45DB321_PAGES)
     {
         AT45DB321_CS0;
@@ -150,7 +177,7 @@ void AT45DB321_Mm_to_Buf(uint16_t ucBufferNum, uint16_t usPageAddr)
 //*****************************************************************************
 void AT45DB321_Buf_to_Mm(uint16_t ucBufferNum, uint16_t usPageAddr)
 {
-    while(!AT45DB321_WaitReady());
+    if (!AT45DB321_WaitReady()) return;
     if (usPageAddr < AT45DB321_PAGES)
     {
         AT45DB321_CS0;
@@ -185,7 +212,7 @@ void AT45DB321_ReadBuffer(uint16_t ucBufferNum, uint8_t *pucBuffer,
 {
     if (ulReadAddr + ulNumByteToRead <= AT45DB321_PageSize)
     {
-        while(!AT45DB321_WaitReady());
+        if (!AT45DB321_WaitReady()) return;
         AT45DB321_CS0;
         if (ucBufferNum == AT45DB321_BUF1)
         {
@@ -227,7 +254,7 @@ void AT45DB321_WriteBuffer(uint16_t ucBufferNum, const uint8_t *pucBuffer,
 
     if (ulWriteAddr + ulNumByteToWrite <= AT45DB321_PageSize)
     {
-        while(!AT45DB321_WaitReady());
+        if (!AT45DB321_WaitReady()) return;
         AT45DB321_CS0;
         if (ucBufferNum == AT45DB321_BUF1)
         {
@@ -266,7 +293,7 @@ void AT45DB321_EraseBlock(uint8_t usBlockAddr)
 }
 void AT45DB321_Buf_to_Mm_ne(uint16_t ucBufferNum, uint16_t usPageAddr)
 {
-    while(!AT45DB321_WaitReady());
+    if (!AT45DB321_WaitReady()) return;
     if (usPageAddr < AT45DB321_PAGES)
     {
         AT45DB321_CS0;

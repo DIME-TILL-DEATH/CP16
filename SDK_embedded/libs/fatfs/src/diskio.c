@@ -65,9 +65,8 @@ DSTATUS disk_status (
 	BYTE drv		/* Physical drive nmuber (0..) */
 )
 {
-	DSTATUS stat = 0 ;
-	storage_fn[drv].storage_get_status();
-	return stat;
+	if (drv >= _VOLUMES || !storage_fn[drv].storage_get_status) return STA_NOINIT;
+	return storage_fn[drv].storage_get_status();
 }
 
 

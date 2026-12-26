@@ -35,93 +35,77 @@ void free_file_info(FILINFO &fileInfo) {
 #endif
 }
 
-void EEPROM_FolderInit(void) {
-	FRESULT res;
+static bool volumeReady = false;
+
+static bool ensureDirectory(const char *path)
+{
 	DIR dir;
-	FATFS fs;
-	FIL file;
-	UINT bytes_readed;
-	FILINFO fno;
+	const FRESULT res = f_opendir(&dir, path);
+	if (res == FR_OK) return f_closedir(&dir) == FR_OK;
+	if (res != FR_NO_PATH && res != FR_NO_FILE) return false;
+	return f_mkdir(path) == FR_OK;
+}
 
-#if _USE_LFN
-	const size_t sz = _MAX_LFN + 1;
-	char *lfn = new char[sz]; /* Buffer to store the LFN */
-	fno.lfname = lfn;
-	fno.lfsize = sz;
-#endif
-
-	if (f_mount(&fs, "0:", 1) != FR_OK) {
-		f_mkfs("0:", 0, 0);
-		f_setlabel(volume_label);
-		f_mount(&fs, "0:", 1);
-	}
-
-	emb_string hl_dir;
-	hl_dir = "/ir_library";
-	res = f_opendir(&dir, hl_dir.c_str());
-	f_closedir(&dir);
-	if (res != FR_OK)
-		res = f_mkdir(hl_dir.c_str());
-
-	for (size_t i = 0; i < 4; i++) {
-		hl_dir = "/Bank_";
-		hl_dir += i;
-		res = f_opendir(&dir, hl_dir.c_str());
-		f_closedir(&dir);
-		if (res != FR_OK)
-			res = f_mkdir(hl_dir.c_str());
-
-		emb_string ll_dir;
-		uint8_t z = 0;
-		for (size_t j = 0; j < 4; j++) {
-			ll_dir = hl_dir + "/Preset_";
-			ll_dir += j;
-			res = f_opendir(&dir, ll_dir.c_str());
-
-			if (res != FR_OK)
-				res = f_mkdir(ll_dir.c_str());
-			ll_dir += "/preset.pan";
-			res = f_open(&file, ll_dir.c_str(),
-					FA_READ | FA_WRITE | FA_OPEN_ALWAYS);
-
-			if (file.fsize == 0)
-				f_write(&file, &default_legacy_preset,
-						sizeof(preset_data_legacy_t), &bytes_readed);
-			f_close(&file);
-
-			while (1) {
-				res = f_readdir(&dir, &fno);
-				if ((res != FR_OK) || (fno.fname[0] == 0))
-					break;
-				if (fno.fname[0] != 46)
-					z += 1;
-			}
-
-			z -= 1;
-			f_closedir(&dir);
+static bool initMountedVolume()
+{
+	if (!ensureDirectory("/ir_library")) return false;
+	for (size_t bank = 0; bank < 4; ++bank)
+	{
+		emb_string base = "/Bank_";
+		base += bank;
+		if (!ensureDirectory(base.c_str())) return false;
+		for (size_t slot = 0; slot < 4; ++slot)
+		{
+			emb_string path = base + "/Preset_";
+			path += slot;
+			if (!ensureDirectory(path.c_str())) return false;
+			path += "/preset.pan";
+			FIL preset;
+			if (f_open(&preset, path.c_str(), FA_READ | FA_WRITE | FA_OPEN_ALWAYS) != FR_OK)
+				return false;
+			UINT written = 0;
+			const bool ok = f_size(&preset) != 0 ||
+					(f_write(&preset, &default_legacy_preset, sizeof(default_legacy_preset), &written) == FR_OK
+					&& written == sizeof(default_legacy_preset));
+			if (f_close(&preset) != FR_OK || !ok) return false;
 		}
 	}
 
-	res = f_open(&file, "/system.pan", FA_READ | FA_WRITE | FA_OPEN_ALWAYS);
-	f_read(&file, &system_parameters, sizeof(system_parameters), &bytes_readed);
-
+	FIL file;
+	if (f_open(&file, "/system.pan", FA_READ | FA_WRITE | FA_OPEN_ALWAYS) != FR_OK)
+		return false;
+	system_parameters_t settings{};
+	UINT bytes = 0;
+	const FRESULT read = f_read(&file, &settings, sizeof(settings), &bytes);
+	if (f_close(&file) != FR_OK || read != FR_OK) return false;
 #ifdef __LA3_MOD__
-	if(bytes_readed < sizeof(system_parameters_t)) // запись map0, map1 по умолчанию
+	if (bytes < sizeof(settings))
 	{
-		system_parameters.la3_cln_preset = 0x00;
-		system_parameters.la3_drv_preset = 0x20;
+		settings.la3_cln_preset = 0x00;
+		settings.la3_drv_preset = 0x20;
 	}
 #endif
+	settings.firmware_version[sizeof(settings.firmware_version) - 1] = 0;
+	system_parameters = settings;
+	return true;
+}
 
-#if _USE_LFN
-	free(lfn);
-#endif
+void EEPROM_FolderInit(void)
+{
+	// An unreadable volume may contain user presets. Only the explicit
+	// service command may format it, even on FR_NO_FILESYSTEM.
+	FATFS fs;
+	volumeReady = f_mount(&fs, "0:", 1) == FR_OK && initMountedVolume();
+	f_mount(nullptr, "0:", 0);
+}
 
-	f_close(&file);
-	f_mount(0, "0:", 0);
+bool EEPROM_StorageReady()
+{
+	return volumeReady;
 }
 
 void EEPROM_SaveSys(void) {
+	if (!volumeReady) return;
 	FATFS fs;
 	FIL file;
 	UINT bytes_written;
@@ -137,6 +121,7 @@ void EEPROM_SaveSys(void) {
 
 void EEPROM_UpdateFirmwareString()
 {
+	if (!volumeReady) return;
 	const char ver[] = FIRMWARE_VER;
 	const char dev[] = FIRMWARE_NAME;
 	char version_string[FIRMWARE_STRING_SIZE] = { 0 };
@@ -272,18 +257,16 @@ bool EEPROM_ConsoleOutCurrentCab(std::emb_string &err_msg, TReadLine *rl) {
 
 FRESULT EEPROM_FsFormat()
 {
-	FRESULT res;
+	// fsf is the only provisioning path, including blank media.
 	FATFS fs;
-	if ((res = f_mount(&fs, "0:", 1)) == FR_OK) {
-		if ((res = f_mkfs("0:", 0, 0)) == FR_OK)
-		{
-			string tmp = volume_label;
-			tmp.erase(std::remove(tmp.begin(), tmp.end(), '.'), tmp.end());
-
-			if((res = f_setlabel(tmp.c_str())) == FR_OK)
-				res = f_mount(0, "0:", 1);
-		}
+	volumeReady = false;
+	FRESULT res = f_mount(&fs, "0:", 1);
+	if (res == FR_OK || res == FR_NO_FILESYSTEM)
+	{
+		res = f_mkfs("0:", 0, 0);
+		if (res == FR_OK) res = f_setlabel(volume_label);
 	}
+	f_mount(nullptr, "0:", 0);
 	return res;
 }
 

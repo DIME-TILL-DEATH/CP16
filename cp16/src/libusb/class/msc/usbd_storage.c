@@ -110,7 +110,7 @@ int8_t STORAGE_GetCapacity (uint8_t lun, uint32_t *block_num, uint32_t *block_si
 int8_t  STORAGE_IsReady (uint8_t lun)
 {
     #ifndef SD_USB
-	   return (0);
+	   return storage_get_status() ? -1 : 0;
     #else
 	   return (int8_t)sdcard_disk_status() ;
     #endif
@@ -141,7 +141,7 @@ int8_t STORAGE_Read (uint8_t lun,
                  uint16_t blk_count)
 {
     #ifndef SD_USB
-	  return storage_read (buf, blk_index, blk_count);
+	  return storage_read(buf, blk_index, blk_count) == RES_OK ? 0 : -1;
     #else
       return (int8_t)sdcard_disk_read (buf , blk_index , blk_count);
     #endif
@@ -159,7 +159,7 @@ int8_t STORAGE_Write (uint8_t lun,
                   uint16_t blk_count)
 {
     #ifndef SD_USB
-       return storage_write (buf, blk_index, blk_count);
+       return storage_write(buf, blk_index, blk_count) == RES_OK ? 0 : -1;
     #else
        return (int8_t)sdcard_disk_write (buf , blk_index , blk_count);
     #endif

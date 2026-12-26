@@ -13,12 +13,12 @@
 
         DSTATUS storage_initialize()
 	{
-          return RES_OK ;
+          return AT45DB321_HasFault() ? STA_NOINIT : 0;
 	}
 
         DSTATUS storage_get_status()
         {
-          return RES_OK ;
+          return AT45DB321_HasFault() ? STA_NOINIT : 0;
         }
 
 	uint8_t storage_get_lun_number() { return  STORAGE_LUN_NBR ; }
@@ -27,36 +27,45 @@
 	uint32_t storage_get_block_size() { return BLK_SIZE ; }
 
 
-	DRESULT storage_read (uint8_t *buf, uint32_t blk_index, uint16_t blk_count)
+static bool validRange(uint32_t first, uint16_t count)
+{
+	return count && first < BLK_COUNT && count <= BLK_COUNT - first;
+}
+
+DRESULT storage_read(uint8_t *buf, uint32_t first, uint16_t count)
+{
+	if (!buf || !validRange(first, count)) return RES_PARERR;
+	if (AT45DB321_HasFault()) return RES_NOTRDY;
+	for (uint16_t i = 0; i < count; ++i)
 	{
-	for(uint16_t i = 0 ; i < blk_count ; i++)
-			{
-		      AT45DB321_Mm_to_Buf(1,blk_index + i);
-		      AT45DB321_ReadBuffer(1 , buf + i*BLK_SIZE, 0 , BLK_SIZE);
-			}
-		return RES_OK ;
+		AT45DB321_Mm_to_Buf(1, first + i);
+		if (AT45DB321_HasFault()) return RES_ERROR;
+		AT45DB321_ReadBuffer(1, buf + i * BLK_SIZE, 0, BLK_SIZE);
+		if (AT45DB321_HasFault()) return RES_ERROR;
 	}
+	return RES_OK;
+}
 
-	DRESULT storage_write (const uint8_t *buf, uint32_t blk_index, uint16_t blk_count)
+DRESULT storage_write(const uint8_t *buf, uint32_t first, uint16_t count)
+{
+	if (!buf || !validRange(first, count)) return RES_PARERR;
+	if (AT45DB321_HasFault()) return RES_NOTRDY;
+	for (uint16_t i = 0; i < count; ++i)
 	{
-		//memcpy ( storage + blk_index*BLK_SIZE , buf , blk_count*BLK_SIZE ) ;
-		for(uint16_t i = 0 ; i < blk_count ; i++)
-		{
-			AT45DB321_WriteBuffer(1 , buf + i*BLK_SIZE , 0 , BLK_SIZE);
-			AT45DB321_Buf_to_Mm(1,blk_index + i);
-			while(AT45DB321_WaitReady() == 0);
-		}
-
-		return RES_OK ;
+		AT45DB321_WriteBuffer(1, buf + i * BLK_SIZE, 0, BLK_SIZE);
+		if (AT45DB321_HasFault()) return RES_ERROR;
+		AT45DB321_Buf_to_Mm(1, first + i);
+		if (!AT45DB321_WaitReady()) return RES_ERROR;
 	}
-
+	return RES_OK;
+}
 
 	DRESULT storage_ioctl (uint8_t command , void* params)
 	{
 		switch (command)
 		{
 			case CTRL_SYNC:
-				return RES_OK ;
+				return AT45DB321_WaitReady() ? RES_OK : RES_ERROR;
 				break ;
 			case GET_SECTOR_SIZE:
 				*((unsigned int*)params) = 0 ;
