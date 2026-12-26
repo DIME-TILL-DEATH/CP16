@@ -208,7 +208,11 @@ uint16_t __CCM_BSS__ outClips = 0;
 
 extern "C" void DMA1_Stream3_IRQHandler()
 {
-	GPIO_SetTestPin();
+	// Always end an optional timing pulse, including on early exits.
+	struct TimingPulse {
+		TimingPulse() { GPIO_SetTestPin(); }
+		~TimingPulse() { GPIO_ResetTestPin(); }
+	} pulse;
 
 	uint8_t dma_ht_fl = 0;
 	//--------------------------------------------------------Start---------------------
@@ -381,7 +385,6 @@ extern "C" void DMA1_Stream3_IRQHandler()
 		outClipCounter = 0;
 	}
 
-	GPIO_ResetTestPin();
 }
 
 //=============================Processing functions=====================================

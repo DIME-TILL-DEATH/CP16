@@ -106,6 +106,9 @@ void EXTI_Init()
 	SYSCFG_EXTILineConfig(EXTI_PortSourceGPIOB, EXTI_PinSource11);
 }
 
+// PB7 is BT_KEY on CP16_V2A. Allow timing pulses only on a bench
+// board where this pin has been confirmed free.
+#ifdef CP16_PB7_TIMING
 void GPIO_SetTestPin()
 {
 	GPIO_SetBits(GPIOB, GPIO_Pin_7);
@@ -115,6 +118,7 @@ void GPIO_ResetTestPin()
 {
 	GPIO_ResetBits(GPIOB, GPIO_Pin_7);
 }
+#endif
 
 
 void pinInterrupt()
