@@ -591,12 +591,12 @@ static void compressor_on_comm_handler(TReadLine *rl, TReadLine::const_symbol_ty
 static void compressor_sustain_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count)
 {
 	default_param_handler(&current_preset.compressor.sustain, rl, args, count);
-	COMPRESSOR_SetParameter(0 | (current_preset.compressor.sustain << 8));
+	COMPRESSOR_SetControls(current_preset.compressor.sustain, current_preset.compressor.volume);
 }
 
 static void compressor_volume_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count){
 	default_param_handler(&current_preset.compressor.volume, rl, args, count);
-	COMPRESSOR_SetParameter(2 | (current_preset.compressor.volume << 8));
+	COMPRESSOR_SetControls(current_preset.compressor.sustain, current_preset.compressor.volume);
 }
 
 static void preamp_on_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count){

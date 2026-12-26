@@ -85,8 +85,7 @@ PassFilt ir_aafilter;
 void DSP_init()
 {
 	GATE_ChangePreset();
-	COMPRESSOR_Init();
-	COMPRESSOR_ChangePreset(0, 0);
+	COMPRESSOR_Reset();
 
 	PA_Init();
 	DELAY_Init();
@@ -413,11 +412,16 @@ void compressor_processing_stage(float *in_samples, float *out_samples)
 {
 	//------------------------------------Compressor-----------------------------------------
 
-		if (current_preset.compressor.on)
+	static_assert(BLOCK_SIZE == 16, "Compressor envelope uses 16 sample blocks");
+	static bool wasEnabled = false;
+	if (current_preset.compressor.on)
 	{
-		for (uint8_t i = 0; i < BLOCK_SIZE; i++)
-			out_samples[i] = COMPRESSOR_Out(in_samples[i]);
+		if (!wasEnabled) COMPRESSOR_Reset();
+		COMPRESSOR_Process(in_samples, out_samples);
+		wasEnabled = true;
 	}
+	else
+		wasEnabled = false;
 }
 
 void preamp_processing_stage(float *in_samples, float *out_samples)

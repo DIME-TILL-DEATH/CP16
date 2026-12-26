@@ -209,6 +209,7 @@ void PRESET_Change(void)
 	EEPROM_LoadPreset(bank_pres[0], bank_pres[1], load_data, current_ir_link);
 	kgp_sdk_libc::memcpy(&current_preset, &load_data.parametersData, sizeof(preset_data_t));
 	kgp_sdk_libc::memcpy(current_preset_name, load_data.name, PRESET_NAME_LENGTH);
+	COMPRESSOR_Reset();
 	PRESET_SetDspParameters();
 
 	isPresetSwitching = false;
@@ -223,10 +224,6 @@ void PRESET_SetDspParameters()
 		current_preset.preamp.volume = 13;
 	if (!current_preset.power_amp.slave)
 		current_preset.power_amp.slave = 31;
-	if (!current_preset.compressor.sustain)
-		current_preset.compressor.sustain = 15;
-	if (!current_preset.compressor.volume)
-		current_preset.compressor.volume = 15;
 
 	processing_params.preset_volume = powf(current_preset.volume, 2.0f) * (1.0f / powf(31.0f, 2.0f));
 	processing_params.ir_send_volume = powf(current_preset.ir_send_level, 2.0f) * (1.0f / powf(31.0f, 2.0f));
@@ -234,8 +231,7 @@ void PRESET_SetDspParameters()
 	GATE_SetParameter(current_preset.gate.threshold << 8);
 	GATE_SetParameter(1 | (current_preset.gate.decay << 8));
 
-	COMPRESSOR_SetParameter(0 | (current_preset.compressor.sustain << 8));
-	COMPRESSOR_SetParameter(2 | (current_preset.compressor.volume << 8));
+	COMPRESSOR_SetControls(current_preset.compressor.sustain, current_preset.compressor.volume);
 
 	processing_params.pream_vol = powf(current_preset.preamp.volume, 2.0f)* (1.0f / powf(31.0f, 2.0f));
 	preamp_param(PREAMP_LOW, current_preset.preamp.low);
