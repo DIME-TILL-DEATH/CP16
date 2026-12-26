@@ -396,29 +396,34 @@ void EEPROM_LoadPreset(uint8_t bank, uint8_t preset, save_data_t &loaded_data,
 
 	file_name = dir_name + "/preset.pa2";
 
-	if (f_open(&file, file_name.c_str(), FA_READ) != FR_OK) {
-		file_name = dir_name + "/preset.pan";
-		f_open(&file, file_name.c_str(), FA_READ);
-
-		uint8_t legacy_preset_data[128];
-		f_read(&file, legacy_preset_data, 128, &f_size);
-
-		preset_data_legacy_t *convert_struct =
-				(preset_data_legacy_t*) &legacy_preset_data;
-		PRESET_ModernFromLegacy(&loaded_data.parametersData, convert_struct);
-
-		kgp_sdk_libc::memset(loaded_data.name, 0, PRESET_NAME_LENGTH);
-	} else {
-		f_read(&file, &loaded_data, sizeof(save_data_t), &f_size);
+	bool valid = false;
+	if (f_open(&file, file_name.c_str(), FA_READ) == FR_OK)
+	{
+		valid = f_read(&file, &loaded_data, sizeof(loaded_data), &f_size) == FR_OK
+				&& f_size == sizeof(loaded_data);
+		f_close(&file);
 	}
+	if (!valid)
+	{
+		preset_data_legacy_t legacy{};
+		file_name = dir_name + "/preset.pan";
+		if (f_open(&file, file_name.c_str(), FA_READ) == FR_OK)
+		{
+			valid = f_read(&file, &legacy, sizeof(legacy), &f_size) == FR_OK
+					&& f_size == sizeof(legacy);
+			f_close(&file);
+		}
+		PRESET_ModernFromLegacy(&loaded_data.parametersData, valid ? &legacy : &default_legacy_preset);
+		kgp_sdk_libc::memset(loaded_data.name, 0, PRESET_NAME_LENGTH);
+	}
+	loaded_data.name[PRESET_NAME_LENGTH - 1] = 0;
+	f_mount(0, "0:", 0);
 
+	// GetPresetIrLink mounts its own filesystem. Close the first one first.
 	if (!EEPROM_GetPresetIrLink(bank, preset, ir_link)) {
 		ir_link.irFileName.clear();
 		ir_link.irLinkPath.clear();
 	}
-
-	f_close(&file);
-	f_mount(0, "0:", 0);
 }
 
 void EEPROM_SavePreset(void) {
@@ -500,14 +505,24 @@ bool EEPROM_GetPresetIrLink(uint8_t bank, uint8_t preset, ir_path_data_t &outIrL
 	{
 		TCHAR buf[256];
 		ir_path_data_t linkData;
-		res = f_lseek(&file, 0);
-		f_gets(buf, 256, &file);
-		buf[kgp_sdk_libc::strcspn(buf, "\n")] = 0;
-		linkData.irFileName = buf;
-
-		f_gets(buf, 256, &file);
-		linkData.irLinkPath = buf;
+		bool valid = f_gets(buf, sizeof(buf), &file) != nullptr;
+		if (valid)
+		{
+			buf[kgp_sdk_libc::strcspn(buf, "\r\n")] = 0;
+			linkData.irFileName = buf;
+			valid = buf[0] && f_gets(buf, sizeof(buf), &file);
+		}
+		if (valid)
+		{
+			buf[kgp_sdk_libc::strcspn(buf, "\r\n")] = 0;
+			linkData.irLinkPath = buf;
+		}
 		f_close(&file);
+		if (!valid)
+		{
+			f_mount(0, "0:", 0);
+			return false;
+		}
 
 		emb_string irFilePath = linkData.irLinkPath + "/" + linkData.irFileName;
 
@@ -558,9 +573,8 @@ void EEPROM_GetPresetCabPath(uint8_t bank, uint8_t preset, ir_path_data_t &outCa
 	init_file_info(fileInfo);
 	DIR dir;
 
-	f_opendir(&dir, dirName.c_str());
 	res = f_findfirst(&dir, &fileInfo, dirName.c_str(), "*.wav");
-	if (res == FR_OK)
+	if (res == FR_OK && fileInfo.fname[0])
 	{
 #if _USE_LFN
 		char *fn = *fileInfo.lfname ? fileInfo.lfname : fileInfo.fname;
@@ -670,89 +684,64 @@ void EEPROM_GetCurrentIrInfo(ir_path_data_t &outIrData, int32_t &resultSize) {
 	}
 }
 
+// PCM WAV, little endian. Some exported cabinets have a RIFF length
+// larger than the actual file but still contain every tap the DSP needs.
+static bool readCab(FIL &file, float *cabData)
+{
+	UINT br;
+	auto read = [&](void *dst, UINT size) {
+		return f_read(&file, dst, size, &br) == FR_OK && br == size;
+	};
+	uint32_t header[3];
+	if (!read(header, sizeof(header)) || header[0] != 0x46464952 || header[2] != 0x45564157)
+		return false; // RIFF, WAVE
+
+	bool pcm = false;
+	uint32_t chunk[2];
+	while (read(chunk, sizeof(chunk)))
+	{
+		const uint32_t size = chunk[1];
+		const uint32_t start = f_tell(&file);
+		if (chunk[0] == 0x61746164) // data
+		{
+			if (!pcm || !size || size % 3) return false;
+			const unsigned taps = size / 3 < DSP_FIR_SIZE ? size / 3 : DSP_FIR_SIZE;
+			uint8_t bytes[3];
+			for (unsigned i = 0; i < taps; ++i)
+			{
+				if (!read(bytes, sizeof(bytes))) return false;
+				cabData[i] = convertToFloat(bytes);
+			}
+			for (unsigned i = taps; i < DSP_FIR_SIZE; ++i) cabData[i] = 0;
+			return true;
+		}
+		if (size > f_size(&file) - start || (size & 1U) > f_size(&file) - start - size)
+			return false;
+		if (chunk[0] == 0x20746d66) // fmt
+		{
+			uint16_t fmt[8];
+			if (size < sizeof(fmt) || !read(fmt, sizeof(fmt))) return false;
+			pcm = fmt[0] == 1 && fmt[1] == 1 && fmt[2] == 48000 && fmt[3] == 0
+					&& fmt[6] == 3 && fmt[7] == 24;
+		}
+		if (f_lseek(&file, start + size + (size & 1U)) != FR_OK) return false;
+	}
+	return false;
+}
+
 bool EEPROM_LoadIr(float *cabData, const std::emb_string &irFilePath, std::emb_string &err_msg)
 {
 	FATFS fs;
 	FIL file;
-	f_mount(&fs, "0:", 1);
-
-	FRESULT fs_res = f_open(&file, irFilePath.c_str(), FA_READ);
-	if (fs_res == FR_OK)
+	bool ok = false;
+	if (f_mount(&fs, "0:", 1) == FR_OK && f_open(&file, irFilePath.c_str(), FA_READ) == FR_OK)
 	{
-		fs_res = f_lseek(&file, 0);
-		//  read header and check as RIFF
-		char header[5] = { 0, 0, 0, 0, 0 };
-		UINT br;
-		fs_res = f_read(&file, header, 4, &br);
-		if (kgp_sdk_libc::strcmp(header, "RIFF"))
-		{
-			err_msg = "unsupported format  (no RIFF header)";
-			return false;
-		}
-
-		// read header and check as MONO
-		fs_res = f_lseek(&file, 22);
-		uint16_t channel_count;
-		fs_res = f_read(&file, (void*) &channel_count, 2, &br);
-		if (channel_count != 1)
-		{
-			err_msg = "unsupported format  (no MONO channel sets)";
-			return false;
-		}
-
-		// read header and check as sample rate 48000
-		fs_res = f_lseek(&file, 24);
-		uint32_t sample_rate;
-		fs_res = f_read(&file, (void*) &sample_rate, 4, &br);
-		if (sample_rate != 48000)
-		{
-			err_msg = "unsupported format  (no 48000 sample rate sets)";
-			return false;
-		}
-
-		// read header and check as 24 bits
-		fs_res = f_lseek(&file, 34);
-		uint8_t sample_bits;
-		fs_res = f_read(&file, (void*) &sample_bits, 1, &br);
-		if (sample_bits != 24)
-		{
-			err_msg = "unsupported format  (no 24 sample bits sets)";
-			return false;
-		}
-
-		// read cabinet size
-		fs_res = f_lseek(&file, 40);
-		uint16_t cab_size;
-		fs_res = f_read(&file, (void*) &cab_size, 2, &br);
-		cab_size /= 3;
-		if (cab_size > 984)
-			cab_size = 984;
-
-		// read cabinet data
-		fs_res = f_lseek(&file, 44);
-		size_t i;
-		for (i = 0; i < cab_size; i++) {
-			uint8_t buff[4];
-			fs_res = f_read(&file, (void*) buff, 3, &br);
-			cabData[i] = convertToFloat(buff);
-		}
-
-		if (i < 983) {
-			for (; i < 984; i++) {
-				uint8_t buff[4] = { 0, 0, 0, 0 };
-				cabData[i] = convertToFloat(buff);
-			}
-		}
-
-		fs_res = f_close(&file);
-		err_msg = "read cab data OK";
-		return true;
+		ok = readCab(file, cabData);
+		f_close(&file);
 	}
-	else
-	{
-		err_msg = "can't open file";
-		return false;
-	}
+	f_mount(0, "0:", 0);
+	err_msg = ok ? "read cab data OK" : "missing, unsupported or short WAV";
+	return ok;
 }
 
 //-----------------------------FILE MANAGEMENT-------------------------------------------------

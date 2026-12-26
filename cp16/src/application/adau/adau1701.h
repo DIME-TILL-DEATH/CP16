@@ -59,7 +59,7 @@ typedef union
 extern ad_data_t adc_data[];
 extern da_data_t dac_data[];
 
-extern bool send_ist;
+extern volatile bool safeloadBusy;
 
 typedef enum
 {
@@ -80,7 +80,7 @@ void ADAU_DmaTransmit(uint16_t address, const void* data, uint32_t size);
 void ADAU_PendingTransmit(uint16_t address, uint8_t* data, uint32_t size);
 
 void ADAU_SigReset(bool state);
-void ADAU_UploadIr(float* cab_data);
+bool ADAU_UploadIr(float* cab_data);
 
 void to523(float param_dec , uint8_t* param_hex);
 

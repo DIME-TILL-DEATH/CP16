@@ -6,6 +6,7 @@
 #include "preset.h"
 #include "system.h"
 #include "eeprom.h"
+#include "channel_switch.h"
 
 #include "adau/adau1701.h"
 #include "periphery/gpio.h"
@@ -318,6 +319,11 @@ static void ir_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *a
 	const int bufferSize = 512;
 	char dataBuffer[bufferSize];
 
+	if (command == "status")
+	{
+		msg_console("status\r%d%d\r%d\r%d\r%s\n", bank_pres[0], bank_pres[1],
+				current_preset.cab_sim_on, processing_params.impulse_avaliable, loadedCab);
+	}
 	if (command == "info")
 	{
 		ir_path_data_t irPathData;
@@ -364,10 +370,10 @@ static void ir_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *a
 
 			if (imp_count > 983) break;
 		} while (1);
-		ADAU_UploadIr(cab_data);
-		processing_params.impulse_avaliable = 1;
+		processing_params.impulse_avaliable = ADAU_UploadIr(cab_data);
+		loadedCab[0] = 0;
 		PRESET_CleanCabData();
-		msg_console("ir preview\rAPPLIED\n");
+		msg_console("ir preview\r%s\n", processing_params.impulse_avaliable ? "APPLIED" : "BUSY");
 
 	}
 
@@ -904,6 +910,33 @@ static void fw_update_command_handler(TReadLine *rl, TReadLine::const_symbol_typ
 	}
 }
 //================================================LA3 COMMS=============================================================
+#ifdef __LA3_MOD__
+static void selectChannel(bool drive)
+{
+	decode_preset(bank_pres, drive ? system_parameters.la3_drv_preset : system_parameters.la3_cln_preset);
+	PRESET_Change();
+}
+#endif
+
+void pollAudioEvents(TReadLine *rl)
+{
+	if (!controlsReady) return;
+#ifdef __LA3_MOD__
+	static ChannelSwitch channel;
+	const bool drive = !(GPIOB->IDR & GPIO_Pin_11);
+	if (channel.changed(drive, xTaskGetTickCount() * portTICK_PERIOD_MS))
+	{
+		selectChannel(drive);
+		msg_console("la3map use %d\r\n", int(drive));
+	}
+#endif
+	if (clipPending)
+	{
+		clipPending = false;
+		clip_comm_handler(rl, nullptr, 0);
+	}
+}
+
 static void la3map_command_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count){
 #ifdef __LA3_MOD__
 	if(count<2){
@@ -918,15 +951,7 @@ static void la3map_command_handler(TReadLine *rl, TReadLine::const_symbol_type_p
 			char *end;
 			channel = kgp_sdk_libc::strtol(args[2], &end, 16);
 
-			if(channel == 1){
-				bank_pres[0] = (system_parameters.la3_drv_preset & 0xF0) >> 4;
-				bank_pres[1] = system_parameters.la3_drv_preset & 0x0F;
-			}else{
-				bank_pres[0] = (system_parameters.la3_cln_preset & 0xF0) >> 4;
-				bank_pres[1] = system_parameters.la3_cln_preset & 0x0F;
-			}
-
-			PRESET_Change();
+			selectChannel(channel == 1);
 		}
 		msg_console("la3map %s %d\r\n", args[1], channel);
 		return;

@@ -4,6 +4,7 @@
 
 #include "eeprom.h"
 #include "preset.h"
+#include "periphery/gpio.h"
 #include "system.h"
 
 TUITask *UITask;
@@ -38,11 +39,11 @@ void TUITask::Code()
 	bank_pres[1] = key_buf & 3;
 
 	PRESET_Change();
-#endif
-
 	NVIC_EnableIRQ(EXTI0_IRQn);
 	NVIC_EnableIRQ(EXTI1_IRQn);
 	NVIC_EnableIRQ(EXTI15_10_IRQn);
+#endif
+	controlsReady = true;
 
 	while (1)
 	{

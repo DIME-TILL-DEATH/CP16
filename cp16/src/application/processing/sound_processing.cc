@@ -154,7 +154,8 @@ void DSP_config_reverb_section(DSP_module_type_t delay_processing, DSP_module_ty
 }
 
 //================================Main processing routine=================================
-bool isPresetSwitching = false;
+volatile bool isPresetSwitching = false;
+volatile bool clipPending = false;
 
 uint8_t __CCM_BSS__ frame_part = 0;
 uint8_t __CCM_BSS__ aux_samples[BLOCK_SIZE * 2][5];
@@ -170,8 +171,8 @@ extern "C" void SPI2_IRQHandler()
 
 	if (frame_part == 2)
 	{
-		ADAU_DmaTransmit(DSP_SAFELOAD_DATA0_ADDRESS, &aux_samples[aux_smpl_rd_ptr][0], 5 * 2);
-		send_ist = true;
+		if (!safeloadBusy)
+			ADAU_DmaTransmit(DSP_SAFELOAD_DATA0_ADDRESS, &aux_samples[aux_smpl_rd_ptr][0], 5 * 2);
 		aux_smpl_rd_ptr += 2;  // Decimation! result max frequency 12kHz
 		if (aux_smpl_rd_ptr == BLOCK_SIZE * 2)
 			aux_smpl_rd_ptr = 0;
@@ -232,6 +233,7 @@ extern "C" void DMA1_Stream3_IRQHandler()
 			dac_data[base_address + i].left.sample = 0;
 			dac_data[base_address + i].right.sample = 0;
 		}
+		GPIO_ResetTestPin();
 		return;
 	}
 
@@ -354,20 +356,8 @@ extern "C" void DMA1_Stream3_IRQHandler()
 			irInClips = irInClipCounter;
 			irOutClips = irOutClipCounter;
 
-			static volatile bool fst = true;
-			if (fst) {
-				fst = false;
-				return;
-			}
-
-			if(!consoleBusy){
-				BaseType_t HigherPriorityTaskWoken;
-				char cmd[] = "clip\r\n";
-				for (size_t i = 0; i < 7; i++)
-					ConsoleTask->WriteToInputBuffFromISR(cmd + i, &HigherPriorityTaskWoken);
-
-				portYIELD_FROM_ISR(HigherPriorityTaskWoken);
-			}
+			// IRQ priority 1 cannot call FreeRTOS (max syscall priority 5).
+			clipPending = true;
 		} else {
 			irInClips = 0;
 			irOutClips = 0;

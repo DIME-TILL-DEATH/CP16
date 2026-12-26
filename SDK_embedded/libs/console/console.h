@@ -106,9 +106,11 @@ class TConsoleTask : public TTask
      inline TQueue::TQueueReceiveResult ReadFromInputBuff( char* symbol ) {  return rx_queue->Receive( symbol , portMAX_DELAY) ; }
 
      void SetIo( readline_io_t *io ) ;
+     void SetPollHandler(void (*handler)(TReadLine*)) { pollHandler = handler; }
 
   private:
      void Code() ;
+     void (*pollHandler)(TReadLine*) = nullptr;
      TSemaphore* rx_sem ;
      TSemaphore* tx_sem ;
      TReadLine* read_line ;

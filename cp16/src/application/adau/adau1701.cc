@@ -294,8 +294,17 @@ void ADAU_InitIc (void)
 	kgp_sdk_libc::memset(spi_com_buffer, 0, SPI3_DMA_BUFFER_SIZE);
 }
 
+// A safeload consists of DATA and IST. BSY alone is low between them.
+volatile bool safeloadBusy = false;
+static bool send_ist = false;
+
 void ADAU_DmaTransmit(uint16_t address, const void* data, uint32_t size)
 {
+	if (address == DSP_SAFELOAD_DATA0_ADDRESS)
+	{
+		safeloadBusy = true;
+		send_ist = true;
+	}
 	GPIO_ResetBits(adau_spi_cs_port, adau_spi_cs);
 
 	spi_com_buffer[0] = 0x00;
@@ -308,7 +317,6 @@ void ADAU_DmaTransmit(uint16_t address, const void* data, uint32_t size)
 	DMA_Cmd(DMA1_Stream5, ENABLE);
 }
 
-bool send_ist = 0;
 extern "C" void DMA1_Stream5_IRQHandler()
 {
 	DMA_ClearITPendingBit(DMA1_Stream5, DMA_IT_TCIF5);
@@ -323,6 +331,7 @@ extern "C" void DMA1_Stream5_IRQHandler()
 		ADAU_DmaTransmit(DSP_CTRL_ADDRESS, (uint8_t*)HWCONTROL_IST, sizeof(HWCONTROL_IST));
 		send_ist = false;
 	}
+	else safeloadBusy = false;
 }
 
 void ADAU_LoadFirmware(ADAU_fw_type_t fw_type)
@@ -344,17 +353,26 @@ void to523(float param_dec , uint8_t* param_hex)
 }
 
 uint8_t converted_impulse_buffer[DSP_FIR_SIZE * 4];
-void ADAU_UploadIr (float* cab_data)
+bool ADAU_UploadIr (float* cab_data)
 {
 	for(size_t i = 0 ; i < DSP_FIR_SIZE ; i++)
 	{
 		to523(cab_data[i], converted_impulse_buffer + i*4);
 	}
 	NVIC_DisableIRQ(SPI2_IRQn);
-	while(SPI_I2S_GetFlagStatus(adau_com_spi, SPI_I2S_FLAG_BSY) == 1); //wait for SPI complete action
-
-	ADAU_PendingTransmit(DSP_FIR_ADDRESS, (uint8_t*)converted_impulse_buffer, DSP_FIR_SIZE * 4);
+	// Leave Stream5 enabled to complete both halves and release CS.
+	uint32_t timeout = 100000;
+	while (safeloadBusy || SPI_I2S_GetFlagStatus(adau_com_spi, SPI_I2S_FLAG_BSY))
+	{
+		if (!--timeout)
+		{
+			NVIC_EnableIRQ(SPI2_IRQn);
+			return false;
+		}
+	}
+	ADAU_PendingTransmit(DSP_FIR_ADDRESS, converted_impulse_buffer, sizeof(converted_impulse_buffer));
 	NVIC_EnableIRQ(SPI2_IRQn);
+	return true;
 }
 
 void ADAU_SigReset(bool state)

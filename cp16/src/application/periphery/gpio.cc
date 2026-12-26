@@ -117,27 +117,13 @@ void GPIO_ResetTestPin()
 }
 
 
+volatile bool controlsReady = false;
+
+#ifndef __LA3_MOD__
 void pinInterrupt()
 {
 	if(isPresetSwitching) return;
-
-	BaseType_t  HigherPriorityTaskWoken;
-
-#ifdef __LA3_MOD__
-	uint16_t channel = (~(GPIOB->IDR & 0x800)>>11) & 0x1;
-	if(channel) // drive
-	{
-		char cmd[] = "la3map use 1\r\n";
-		for (size_t i = 0; i<15; i++)
-				ConsoleTask->WriteToInputBuffFromISR(cmd + i ,&HigherPriorityTaskWoken);
-	}
-	else
-	{
-		char cmd[] = "la3map use 0\r\n";
-		for (size_t i = 0; i<15; i++)
-				ConsoleTask->WriteToInputBuffFromISR(cmd + i ,&HigherPriorityTaskWoken);
-	}
-#else
+	BaseType_t HigherPriorityTaskWoken = pdFALSE;
 	char cmd[] = "pc 00\r\n";
 	uint8_t bank = (~((GPIOB->IDR & 0xc00) >> 10)) & 0x3;
 	uint8_t preset = (~(GPIOB->IDR & 0x3)) & 0x3;
@@ -147,14 +133,7 @@ void pinInterrupt()
 
 	for (size_t i = 0; i<7; i++)
 		ConsoleTask->WriteToInputBuffFromISR(cmd + i ,&HigherPriorityTaskWoken);
-#endif
 	portYIELD_FROM_ISR(HigherPriorityTaskWoken);
-
-	// TODO debounce timer
-	TSwEvents swEvent;
-	swEvent.bank = (~((GPIOB->IDR & 0xc00) >> 10)) & 0x3;
-	swEvent.preset = (~(GPIOB->IDR & 0x3)) & 0x3;
-	IOTask->swEvent(swEvent);
 }
 
 extern "C" void EXTI0_IRQHandler()
@@ -175,4 +154,5 @@ extern "C" void EXTI15_10_IRQHandler()
 	EXTI_ClearFlag(EXTI_Line11);
 	pinInterrupt();
 }
+#endif
 //---------------------------------------------------------------------------

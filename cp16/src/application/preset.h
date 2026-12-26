@@ -228,6 +228,7 @@ extern char current_preset_name[PRESET_NAME_LENGTH];
 extern ir_path_data_t current_ir_link;
 extern preset_data_t current_preset;
 extern float cab_data[];
+extern char loadedCab[];
 
 extern volatile uint8_t rev_en;
 extern volatile uint8_t rev_en1;

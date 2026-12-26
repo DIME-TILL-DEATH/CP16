@@ -198,19 +198,24 @@ void PRESET_Change(void)
 	while (!FADES_isComplete());
 
 	isPresetSwitching = true;
+	__DMB();
 
 	kgp_sdk_libc::memset(current_preset_name, 0, PRESET_NAME_LENGTH);
 
+	// bank_pres already names the destination. Replace the old RAM link
+	// before resolving the cabinet (including the local WAV fallback).
+	const uint8_t bank = bank_pres[0], preset = bank_pres[1];
+	save_data_t load_data{};
+	EEPROM_LoadPreset(bank, preset, load_data, current_ir_link);
 	ir_path_data_t link_data;
-	EEPROM_GetPresetCabPath(bank_pres[0], bank_pres[1], link_data);
+	EEPROM_GetPresetCabPath(bank, preset, link_data);
 	PRESET_ActivateIr(link_data.irLinkPath + "/" + link_data.irFileName);
 
-	save_data_t load_data;
-	EEPROM_LoadPreset(bank_pres[0], bank_pres[1], load_data, current_ir_link);
 	kgp_sdk_libc::memcpy(&current_preset, &load_data.parametersData, sizeof(preset_data_t));
 	kgp_sdk_libc::memcpy(current_preset_name, load_data.name, PRESET_NAME_LENGTH);
 	PRESET_SetDspParameters();
 
+	__DMB();
 	isPresetSwitching = false;
 	FADES_In();
 }
@@ -285,7 +290,7 @@ bool PRESET_ActivateIr(const emb_string &irFilePath)
 {
 	emb_string err_msg;
 	PRESET_CleanCabData();
-	if(EEPROM_LoadIr(cab_data, irFilePath, err_msg) != true)
+	if (!EEPROM_LoadIr(cab_data, irFilePath, err_msg) || !ADAU_UploadIr(cab_data))
 	{
 		processing_params.impulse_avaliable = 0;
 		HW_LedPulseConfig(1);
@@ -295,11 +300,12 @@ bool PRESET_ActivateIr(const emb_string &irFilePath)
 	}
 	else
 	{
-		ADAU_UploadIr(cab_data);
 		processing_params.impulse_avaliable = 1;
 		HW_LedPulseConfig(0);
 
-		kgp_sdk_libc::memcpy(loadedCab, irFilePath.c_str(), sizeof(irFilePath));
+		const size_t n = irFilePath.length() < sizeof(loadedCab) ? irFilePath.length() : sizeof(loadedCab) - 1;
+		kgp_sdk_libc::memcpy(loadedCab, irFilePath.c_str(), n);
+		loadedCab[n] = 0;
 		return true;
 	}
 }

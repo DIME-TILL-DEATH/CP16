@@ -27,6 +27,14 @@ void TConsoleTask::Code()
 {
    while(1)
 	{
+        // Run optional application work between commands, never inside a
+        // binary payload. Peek leaves the first character for Process().
+        if (pollHandler)
+        {
+            pollHandler(read_line);
+            char c;
+            if (rx_queue->Peak(&c, pdMS_TO_TICKS(2)) != TQueue::qrrPass) continue;
+        }
         read_line->Process() ;
 	}
 }

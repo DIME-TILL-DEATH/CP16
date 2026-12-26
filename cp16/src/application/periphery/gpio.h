@@ -5,6 +5,7 @@
 
 void GPIO_Init();
 void EXTI_Init();
+extern volatile bool controlsReady;
 
 void GPIO_SetTestPin();
 void GPIO_ResetTestPin();
