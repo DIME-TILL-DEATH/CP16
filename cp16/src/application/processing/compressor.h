@@ -4,6 +4,7 @@
 #include "appdefs.h"
 
 void GATE_ChangePreset(void);
+void GATE_Reset();
 void GATE_SetParameter(uint32_t val);
 float GATE_Out(float efxout);
 

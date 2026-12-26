@@ -247,7 +247,9 @@ void COMPRESSOR_SetParameter(uint32_t val)
 	}
 }
 //------------------------------------------------Gate-----------------------------------------------------
-#define ENV_TR 0.0001f
+// A 12 ms hold spans adjacent rectified peaks down to 42 Hz.
+static constexpr int gateHold = 576;
+static constexpr float closeRatio = 0.7943282f; // -2 dB hysteresis
 #define CLOSED  1
 #define OPENING 2
 #define OPEN    3
@@ -256,7 +258,7 @@ float env = 0.0f;
 float t_level;
 float gate = 0.0f;
 float a_rate;
-float fs = 46875.0f;
+constexpr float fs = 48000.0f;
 float d_rate = 6.85959239e-05f;
 float cut;
 int state;
@@ -281,12 +283,17 @@ void Gate_Change(int np, int value)
 	}
 }
 
-void GATE_ChangePreset(void)
+void GATE_Reset()
 {
 	env = 0.0f;
 	gate = 0.0f;
 	state = CLOSED;
 	hold_count = 0;
+}
+
+void GATE_ChangePreset(void)
+{
+	GATE_Reset();
 	int presets[2] = { -50, 1 };
 	for (int n = 0; n < 2; n++)
 		Gate_Change(n, presets[n]);
@@ -294,40 +301,31 @@ void GATE_ChangePreset(void)
 
 float GATE_Out(float efxout)
 {
-	float sum;
-	sum = fabsf(efxout);
-	if (sum > env)
-		env = sum;
-	else
-		env = 0.0f;  //sum * ENV_TR + env * (1.0f - ENV_TR);
-	//------------------------------------------------------------------
-	if (state == CLOSED) {
-		if (env >= t_level)
-			state = OPENING;
-	} else {
-		if (state == OPENING) {
-			gate += a_rate;
-			if (gate >= 1.0f) {
-				gate = 1.0f;
-				state = OPEN;
-			}
-		} else {
-			if (state == OPEN) {
-				if (env < t_level)
-					state = CLOSING;
-			} else {
-				if (state == CLOSING) {
-					gate -= d_rate;
-					if (env >= t_level)
-						state = OPENING;
-					else {
-						if (gate <= 0.0f) {
-							gate = 0.0f;
-							state = CLOSED;
-						}
-					}
-				}
-			}
+	env = fabsf(efxout);
+	if (env >= t_level)
+	{
+		hold_count = gateHold;
+		if (state != OPEN) state = OPENING;
+	}
+	else if (hold_count > 0) --hold_count;
+	else if (env < t_level * closeRatio && state != CLOSED) state = CLOSING;
+
+	if (state == OPENING)
+	{
+		gate += a_rate;
+		if (gate >= 1.0f)
+		{
+			gate = 1.0f;
+			state = OPEN;
+		}
+	}
+	else if (state == CLOSING)
+	{
+		gate -= d_rate;
+		if (gate <= 0.0f)
+		{
+			gate = 0.0f;
+			state = CLOSED;
 		}
 	}
 	return gate;
@@ -336,6 +334,7 @@ float GATE_Out(float efxout)
 void GATE_SetParameter(uint32_t val)
 {
 	uint32_t va = val >> 8;
+	if (va > 31) va = 31;
 	val &= 0xff;
 
 	switch (val & 0xff) {

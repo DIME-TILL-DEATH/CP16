@@ -259,10 +259,18 @@ extern "C" void DMA1_Stream3_IRQHandler()
 
 		if(fabs(processing_samples[i]) > 0.9486f) inClipCounter++;
 
+		static bool gateWasOn = false;
 		if (current_preset.gate.on)
+		{
+			if (!gateWasOn) GATE_Reset();
+			gateWasOn = true;
 			gate_buf[i] = GATE_Out(processing_samples[i]);
+		}
 		else
+		{
+			gateWasOn = false;
 			gate_buf[i] = 1.0f;
+		}
 
 
 		if(tuner_use)
