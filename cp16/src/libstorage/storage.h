@@ -19,6 +19,7 @@
 	uint8_t storage_get_lun_number();
 	uint32_t storage_get_block_count() ;
 	uint32_t storage_get_block_size() ;
+	uint8_t storage_is_erased(void);
 	DRESULT storage_read ( uint8_t *buf, uint32_t blk_index, uint16_t blk_count);
 	DRESULT storage_write ( const uint8_t *buf, uint32_t blk_index, uint16_t blk_count);
 	DRESULT storage_ioctl ( uint8_t command , void* params);

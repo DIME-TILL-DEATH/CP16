@@ -3,6 +3,7 @@
 #include  "storage.h"
 
 #include "AT45DB321.h"
+#include "hw_AT45DB321.h"
 
 
 #define SIZE 4*(1024-1)*1024
@@ -25,6 +26,27 @@
 
 	uint32_t storage_get_block_count() { return BLK_COUNT ; }
 	uint32_t storage_get_block_size() { return BLK_SIZE ; }
+
+static bool flashResponds()
+{
+	// A disconnected MISO line can look like erased data.
+	const uint16_t status = AT45DB321_GetState();
+	return status != 0xff && (status & AT45DB321_IDLE);
+}
+
+uint8_t storage_is_erased(void)
+{
+	if (!flashResponds()) return 0;
+	uint8_t sector[BLK_SIZE];
+	// Only scan the logical disk. A lost boot sector alone is not a blank disk.
+	for (uint32_t block = 0; block < BLK_COUNT; ++block)
+	{
+		if (storage_read(sector, block, 1) != RES_OK) return 0;
+		for (uint8_t byte : sector)
+			if (byte != 0xff) return 0;
+	}
+	return flashResponds();
+}
 
 
 	DRESULT storage_read (uint8_t *buf, uint32_t blk_index, uint16_t blk_count)

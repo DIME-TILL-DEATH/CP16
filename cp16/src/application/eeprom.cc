@@ -5,6 +5,7 @@
 #include "preset.h"
 #include "system.h"
 #include "adau/adau1701.h"
+#include "storage.h"
 
 constexpr char volume_label[] = FIRMWARE_NAME;
 
@@ -92,10 +93,17 @@ static bool initMountedVolume()
 
 void EEPROM_FolderInit(void)
 {
-	// An unreadable volume may contain user presets. Only the explicit
-	// service command may format it, even on FR_NO_FILESYSTEM.
 	FATFS fs;
-	volumeReady = f_mount(&fs, "0:", 1) == FR_OK && initMountedVolume();
+	volumeReady = false;
+	FRESULT res = f_mount(&fs, "0:", 1);
+	// First power-up must work with a factory-erased chip and no service access.
+	if (res == FR_NO_FILESYSTEM && storage_is_erased())
+	{
+		res = f_mkfs("0:", 0, 0);
+		if (res == FR_OK) res = f_mount(&fs, "0:", 1);
+		if (res == FR_OK) res = f_setlabel(volume_label);
+	}
+	volumeReady = res == FR_OK && initMountedVolume();
 	f_mount(nullptr, "0:", 0);
 }
 
@@ -257,7 +265,7 @@ bool EEPROM_ConsoleOutCurrentCab(std::emb_string &err_msg, TReadLine *rl) {
 
 FRESULT EEPROM_FsFormat()
 {
-	// fsf is the only provisioning path, including blank media.
+	// Explicit service format may overwrite an existing volume.
 	FATFS fs;
 	volumeReady = false;
 	FRESULT res = f_mount(&fs, "0:", 1);
