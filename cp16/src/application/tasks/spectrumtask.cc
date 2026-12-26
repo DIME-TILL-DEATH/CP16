@@ -6,6 +6,7 @@
 #include "../tasks/spectrumtask.h"
 
 #include "ff.h"
+#include "processing/sound_processing.h"
 
 #include "console.h"
 // #include "rt_counter.h"
@@ -312,6 +313,7 @@ void TSpectrumTask::ToneMeter()
 	float oneCent = (b - a) / 100;
 	cents = freq_diff/oneCent;
 
+	if (__atomic_load_n(&consoleBusy, __ATOMIC_ACQUIRE)) return;
 	char cmd[] = "tn\r\n";
 	for (size_t i = 0; i < 4; i++)
 		ConsoleTask->WriteToInputBuff(cmd + i);

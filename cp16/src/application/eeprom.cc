@@ -1,4 +1,5 @@
 #include "eeprom.h"
+#include "command_input.h"
 
 #include <list.h>
 #include "console.h"
@@ -298,83 +299,67 @@ bool EEPROM_DeleteFile(const char *file_name)
 	return res == FR_OK;
 }
 
+static FRESULT receiveFirmware(FIL &file, TReadLine *rl)
+{
+	// Console task only. Do not retain a partially received image under
+	// the bootloader's filename or allocate a large buffer on its stack.
+	static char chunk[2048];
+	unsigned zeros = 0;
+	bool haveData = false;
+	while (true)
+	{
+		rl->SendString("REQUEST_CHUNK_SIZE\n");
+		char line[16];
+		unsigned count;
+		if (!CommandInput::line(line)) return FR_TIMEOUT;
+		// With CRLF command termination, readline consumes only the CR.
+		if (!line[0])
+		{
+			rl->SendString("END_PTR\n");
+			continue;
+		}
+		if (!CommandInput::size(line, sizeof(chunk), count))
+		{
+			rl->SendString("CHUNK_IS_TOO_BIG\r\n");
+			return FR_INVALID_PARAMETER;
+		}
+		if (!count)
+		{
+			// The existing editor terminates a transfer with four zeros.
+			if (++zeros == 4) return haveData ? f_sync(&file) : FR_INVALID_PARAMETER;
+			rl->SendString("ZERO_SIZE_RECIEVED\n");
+			continue;
+		}
+		zeros = 0;
+		if (!CommandInput::bytes(chunk, count)) return FR_TIMEOUT;
+		UINT written = 0;
+		const FRESULT res = f_write(&file, chunk, count, &written);
+		if (res != FR_OK) return res;
+		if (written != count) return FR_DISK_ERR;
+		haveData = true;
+	}
+}
+
 bool EEPROM_ConsoleWriteFile(std::emb_string &err_msg, TReadLine *rl, const char *file_name)
 {
-	constexpr size_t chunk_buff_size = 2048;
-	char *chunk = new char[chunk_buff_size];
-	if (!chunk) {
-		msg_console("BUF_ALLOC_ERROR\n");
-		return false;
-	}
-
-	// запрос размера куска файла
-	{
-		char size_str[16];
-		kgp_sdk_libc::uitoa(chunk_buff_size, size_str, 10);
-		rl->SendString("CHUNK_MAX_SIZE_");
-		rl->SendString(size_str);
-		rl->SendString("\n");
-
-	}
-
-	std::emb_string str;
-	FRESULT res;
+	constexpr char staging[] = "0:/fwu.part";
+	rl->SendString("CHUNK_MAX_SIZE_2048\n");
 	FATFS fs;
 	FIL file;
-	if ((res = f_mount(&fs, "0:", 1)) == FR_OK) {
-		// запись файла
-		if ((res = f_open(&file, file_name, FA_CREATE_ALWAYS | FA_WRITE))
-				== FR_OK) {
-			UINT bytes;
-
-			uint8_t attempts = 0;
-			while (1) {
-				// запрос размера
-				rl->SendString("REQUEST_CHUNK_SIZE\n");
-				// прием размера куска
-				rl->RecvLine(str);
-
-				char *end;
-				uint32_t chunk_size = kgp_sdk_libc::strtol(str.c_str(), &end,
-						10);
-
-				if (chunk_size > chunk_buff_size) {
-					res = f_close(&file);
-					rl->SendString("CHUNK_IS_TOO_BIG\r\n");
-					break;
-				}
-
-				if (chunk_size == 0) {
-
-					if (end == str.c_str()) {
-						rl->SendString("END_PTR\n");
-						continue;
-					} else {
-						if (attempts < 3) {
-							attempts++;
-							rl->SendString("ZERO_SIZE_RECIEVED\n");
-							continue;
-						} else {
-							res = f_close(&file);
-							break;
-						}
-					}
-				}
-				// прием куска данных
-				rl->RecvBuf(chunk, chunk_size);
-				res = f_write(&file, chunk, chunk_size, &bytes);
-			}
-		}
-
-		if (res == FR_OK)
-			res = f_mount(0, "0:", 1);
-		else
-			f_mount(0, "0:", 1);
+	FRESULT res = f_mount(&fs, "0:", 1);
+	if (res == FR_OK)
+		res = f_open(&file, staging, FA_CREATE_ALWAYS | FA_WRITE);
+	if (res == FR_OK)
+	{
+		res = receiveFirmware(file, rl);
+		const FRESULT closed = f_close(&file);
+		if (res == FR_OK) res = closed;
+		if (res == FR_OK) res = f_rename(staging, file_name);
+		if (res != FR_OK) f_unlink(staging);
 	}
-
-	delete[] chunk;
-
-	msg_console("%s\n", f_err2str(res));
+	f_mount(nullptr, "0:", 0);
+	err_msg = f_err2str(res);
+	msg_console("%s\n", err_msg.c_str());
 	return res == FR_OK;
 }
 

@@ -884,24 +884,17 @@ static void fs_format_command_handler(TReadLine *rl, TReadLine::const_symbol_typ
 }
 
 static void fw_update_command_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count) {
-	FADES_Out();
-	ADAU_Mute();
-	while (!FADES_isComplete()) {
-	};
-	NVIC_DisableIRQ (DMA1_Stream3_IRQn);
-	NVIC_DisableIRQ (SPI2_IRQn);
-
-	NVIC_DisableIRQ (EXTI0_IRQn);
-	NVIC_DisableIRQ (EXTI1_IRQn);
-	NVIC_DisableIRQ (EXTI15_10_IRQn);
-
+	// Leave audio and its IRQs running until the image is safely published.
+	consoleBusy = true;
 	msg_console("fwu\r");
 	std::emb_string err_msg;
-	if (EEPROM_ConsoleWriteFile(err_msg, rl, "0:/firmware"))
-	{
-		TTask::Delay(100); // задержка, необходимая для сброса данных в TUsbTask по интерфейсу usb
-		NVIC_SystemReset();
-	}
+	const bool ready = EEPROM_ConsoleWriteFile(err_msg, rl, "0:/firmware");
+	consoleBusy = false;
+	if (!ready) return;
+
+	FADES_Out();
+	TTask::Delay(pdMS_TO_TICKS(100)); // drain the reply and fade before reset
+	NVIC_SystemReset();
 }
 //================================================LA3 COMMS=============================================================
 static void la3map_command_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count){

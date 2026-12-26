@@ -160,19 +160,19 @@ void pinInterrupt()
 extern "C" void EXTI0_IRQHandler()
 {
 	EXTI_ClearFlag(EXTI_Line0);
-	pinInterrupt();
+	if (!__atomic_load_n(&consoleBusy, __ATOMIC_ACQUIRE)) pinInterrupt();
 }
 
 extern "C" void EXTI1_IRQHandler()
 {
 	EXTI_ClearFlag(EXTI_Line1);
-	pinInterrupt();
+	if (!__atomic_load_n(&consoleBusy, __ATOMIC_ACQUIRE)) pinInterrupt();
 }
 
 extern "C" void EXTI15_10_IRQHandler()
 {
 	EXTI_ClearFlag(EXTI_Line10);
 	EXTI_ClearFlag(EXTI_Line11);
-	pinInterrupt();
+	if (!__atomic_load_n(&consoleBusy, __ATOMIC_ACQUIRE)) pinInterrupt();
 }
 //---------------------------------------------------------------------------
