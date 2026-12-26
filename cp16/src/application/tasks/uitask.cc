@@ -3,6 +3,7 @@
 #include "adau/adau1701.h"
 
 #include "eeprom.h"
+#include "periphery/debug_led.h"
 #include "preset.h"
 #include "system.h"
 
@@ -14,9 +15,8 @@ TUITask::TUITask()
 	m_queue = new TQueue(8, sizeof(TUICmd));
 }
 
-void TUITask::Code()
+static void startAudio()
 {
-	EEPROM_UpdateFirmwareString();
 	ADAU_Run();
 
 	NVIC_EnableIRQ(DMA1_Stream5_IRQn);
@@ -43,6 +43,17 @@ void TUITask::Code()
 	NVIC_EnableIRQ(EXTI0_IRQn);
 	NVIC_EnableIRQ(EXTI1_IRQn);
 	NVIC_EnableIRQ(EXTI15_10_IRQn);
+
+	// Channel controls are now ready for normal operation.
+}
+
+void TUITask::Code()
+{
+	EEPROM_UpdateFirmwareString();
+	if (audioReady)
+		startAudio();
+	else
+		HW_LedPulseConfig(1);
 
 	while (1)
 	{

@@ -194,8 +194,18 @@ void PRESET_LegacyFromModern(preset_data_legacy_t *dst_preset, const preset_data
 
 void PRESET_Change(void)
 {
+	if (!audioReady) return;
 	FADES_Out();
-	while (!FADES_isComplete());
+	// Normally ~1.1 ms. Do not deadlock the console if audio DMA stops.
+	const TickType_t start = xTaskGetTickCount();
+	while (!FADES_isComplete())
+	{
+		if (xTaskGetTickCount() - start >= pdMS_TO_TICKS(20))
+		{
+			FADES_In();
+			return;
+		}
+	}
 
 	isPresetSwitching = true;
 
@@ -283,6 +293,7 @@ void PRESET_SetDspParameters()
 
 bool PRESET_ActivateIr(const emb_string &irFilePath)
 {
+	if (!audioReady) return false;
 	emb_string err_msg;
 	PRESET_CleanCabData();
 	if(EEPROM_LoadIr(cab_data, irFilePath, err_msg) != true)

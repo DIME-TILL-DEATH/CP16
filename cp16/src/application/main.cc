@@ -23,8 +23,7 @@ int main(void)
 {
 	ADAU_InitResetPin();
 	ADAU_SigReset(true);
-	DELAY_NOP(5000);
-	ADAU_SigReset(false);
+	// Hold RESET low until I2S supplies a stable MCLK.
 
 	HW_DebugLedConfig();
 	AT45DB321_Init();
@@ -37,7 +36,9 @@ int main(void)
 	DSP_init();
 	EEPROM_FolderInit();
 
-	ADAU_InitIc();
+	// A stalled PLL/stream gets one clean restart, never a reset loop.
+	if (!ADAU_InitIc() && !ADAU_InitIc())
+		ADAU_SigReset(true);
 
 	delay_nop(0xffff);
 

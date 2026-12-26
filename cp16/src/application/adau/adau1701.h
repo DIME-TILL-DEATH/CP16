@@ -68,7 +68,8 @@ typedef enum
 }ADAU_fw_type_t;
 
 void ADAU_InitResetPin();
-void ADAU_InitIc();
+bool ADAU_InitIc();
+extern bool audioReady;
 
 void ADAU_LoadFirmware(ADAU_fw_type_t fw_type);
 

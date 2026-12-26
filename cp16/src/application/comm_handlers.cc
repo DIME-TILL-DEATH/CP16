@@ -306,6 +306,11 @@ static void ls_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *a
 }
 
 static void ir_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count) {
+	if (!audioReady)
+	{
+		msg_console("ir error\rAUDIO_NOT_READY\n");
+		return;
+	}
 	consoleBusy = true;
 	msg_console("ir ");
 	if (count < 2)

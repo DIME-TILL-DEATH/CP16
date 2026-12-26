@@ -67,12 +67,12 @@ void ADAU_Run(void)
 
 	uint8_t sig_run[]={0, 0x1c};
 	ADAU_PendingTransmit(DSP_CTRL_ADDRESS, (uint8_t*)sig_run, 2);
-
-	NVIC_EnableIRQ(SPI2_IRQn);
+	// The UI enables SPI2 only after the control DMA IRQ is ready.
 }
 
 void ADAU_Mute(void)
 {
+	if (!audioReady) return;
 	NVIC_DisableIRQ(SPI2_IRQn);
 	while(SPI_I2S_GetFlagStatus(adau_com_spi, SPI_I2S_FLAG_BSY) == 1); //wait for SPI complete action
 
@@ -103,25 +103,25 @@ void ADAU_InitResetPin()
 	GPIO_ResetBits(DSP_RESET_PORT, DSP_RESET_PIN);
 }
 
-void ADAU_InitIc (void)
+bool audioReady = false;
+
+static bool waitForPll(bool ready)
 {
+	for (uint32_t timeout = 1000000; timeout; --timeout)
+		if (((RCC->CR & RCC_CR_PLLI2SRDY) != 0) == ready) return true;
+	return false;
+}
+
+bool ADAU_InitIc (void)
+{
+	ADAU_SigReset(true);
 	NVIC_PriorityGroupConfig(NVIC_PriorityGroup_4);
-	NVIC_InitTypeDef NVIC_InitStructure;
-	NVIC_InitStructure.NVIC_IRQChannelCmd = ENABLE;
-	NVIC_InitStructure.NVIC_IRQChannelSubPriority = 0;
-
-	NVIC_InitStructure.NVIC_IRQChannel = DMA1_Stream3_IRQn ;
-	NVIC_InitStructure.NVIC_IRQChannelPreemptionPriority = 1;
-	NVIC_Init(&NVIC_InitStructure);
-
-	NVIC_InitStructure.NVIC_IRQChannel = DMA1_Stream5_IRQn ;
-	NVIC_InitStructure.NVIC_IRQChannelPreemptionPriority = 0;
-	NVIC_Init(&NVIC_InitStructure);
-
-	NVIC_InitStructure.NVIC_IRQChannelPreemptionPriority = 0;
-	NVIC_InitStructure.NVIC_IRQChannel = SPI2_IRQn ;
-	NVIC_Init(&NVIC_InitStructure);
-
+	NVIC_DisableIRQ(SPI2_IRQn);
+	NVIC_DisableIRQ(DMA1_Stream5_IRQn);
+	NVIC_DisableIRQ(DMA1_Stream3_IRQn);
+	NVIC_SetPriority(DMA1_Stream3_IRQn, 1);
+	NVIC_SetPriority(DMA1_Stream5_IRQn, 0);
+	NVIC_SetPriority(SPI2_IRQn, 0);
 
 	RCC_AHB1PeriphClockCmd(adau_spi_port_rcc | adau_spi_clk_port_rcc | adau_spi_cs_port_rcc |
 						 adau_i2s_port_rcc | adau_i2s_d_port_rcc | adau_i2s_mclk_rcc , ENABLE);
@@ -161,8 +161,11 @@ void ADAU_InitIc (void)
 	GPIO_PinAFConfig(adau_spi_clk_port, adau_spi_clk_af, adau_spi_af);
 	GPIO_PinAFConfig(adau_spi_port, adau_spi_out_af, adau_spi_af);
 
-	RCC_PLLI2SCmd (DISABLE);
-	RCC_APB1PeriphClockCmd( adau_i2s_spi_rcc, ENABLE );
+	RCC_APB1PeriphClockCmd(adau_i2s_spi_rcc, ENABLE);
+	I2S_Cmd(adau_i2s_spi, DISABLE);
+	I2S_Cmd(adau_i2s_spi_ext, DISABLE);
+	RCC_PLLI2SCmd(DISABLE);
+	if (!waitForPll(false)) return false;
 
 	SPI_I2S_DeInit(adau_i2s_spi);
 	SPI_I2S_DeInit(adau_i2s_spi_ext);
@@ -187,9 +190,8 @@ void ADAU_InitIc (void)
 	RCC->PLLI2SCFGR = (258 << 6) | (3 << 28); // Fs = 48000
 	adau_i2s_spi->I2SPR = 3 | (1 << 8) | (1 << 9);
 
-	I2S_Cmd (adau_i2s_spi , ENABLE );
-	I2S_Cmd (adau_i2s_spi_ext , ENABLE );
-	RCC_PLLI2SCmd (ENABLE);
+	RCC_PLLI2SCmd(ENABLE);
+	if (!waitForPll(true)) return false;
 
 	// DMA I2S
 	RCC_AHB1PeriphClockCmd (RCC_AHB1Periph_DMA1, ENABLE);
@@ -226,6 +228,18 @@ void ADAU_InitIc (void)
 	DMA_InitStructure.DMA_DIR = DMA_DIR_MemoryToPeripheral;
 	DMA_Init(DMA1_Stream4, &DMA_InitStructure);
 	DMA_Cmd(DMA1_Stream4, ENABLE);
+
+	// Arm the slave receiver and both DMA streams before the master clocks.
+	I2S_Cmd(adau_i2s_spi_ext, ENABLE);
+	I2S_Cmd(adau_i2s_spi, ENABLE);
+	uint32_t timeout = 1000000;
+	while (!DMA_GetFlagStatus(DMA1_Stream3, DMA_FLAG_TCIF3) ||
+	       !DMA_GetFlagStatus(DMA1_Stream4, DMA_FLAG_TCIF4))
+		if (!--timeout) return false;
+
+	// Keep MCLK running under RESET for at least 10 ms at 168 MHz.
+	delay_nop(1680000);
+	ADAU_SigReset(false);
 
 	// SPI(control)
 	adau_com_spi_rcc_c(adau_com_spi_rcc, ENABLE);
@@ -281,10 +295,7 @@ void ADAU_InitIc (void)
 		delay_nop(0xff);
 	}
 
-	uint8_t* param_data_init = (uint8_t*)malloc(1024 * 4);
-	kgp_sdk_libc::memset(param_data_init, 0, 1024 * 4);
-	ADAU_PendingTransmit(DSP_DATA_ADDRESS, (uint8_t*)Param_Data_IC_1, 1024 * 4);
-	free(param_data_init);
+	ADAU_PendingTransmit(DSP_DATA_ADDRESS, Param_Data_IC_1, sizeof(Param_Data_IC_1));
 
 	ADAU_PendingTransmit(DSP_PROGRAMM_ADDRESS, (uint8_t*)adau_program_parv, 1024 * 5);
 	ADAU_PendingTransmit(DSP_CTRL_ADDRESS, (uint8_t*)R3_HWCONFIGURATION_IC_1_Default, sizeof(R3_HWCONFIGURATION_IC_1_Default));
@@ -292,6 +303,11 @@ void ADAU_InitIc (void)
 	ADAU_PendingTransmit(DSP_SAFELOAD_ADDR0_ADDRESS, (uint8_t*)HWSF_ADDR0, sizeof(HWSF_ADDR0));
 
 	kgp_sdk_libc::memset(spi_com_buffer, 0, SPI3_DMA_BUFFER_SIZE);
+	DMA_ClearITPendingBit(DMA1_Stream3, DMA_IT_HTIF3 | DMA_IT_TCIF3);
+	NVIC_ClearPendingIRQ(DMA1_Stream3_IRQn);
+	NVIC_EnableIRQ(DMA1_Stream3_IRQn);
+	audioReady = true;
+	return true;
 }
 
 void ADAU_DmaTransmit(uint16_t address, const void* data, uint32_t size)
