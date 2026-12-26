@@ -103,7 +103,7 @@ class TConsoleTask : public TTask
      inline TQueue::TQueueSendResult WriteToInputBuffFromISR( const char* symbol,  BaseType_t*  HigherPriorityTaskWoken ) {  return rx_queue->SendToBackFromISR( symbol , HigherPriorityTaskWoken) ; }
      inline TQueue::TQueueSendResult WriteToInputBuff( const char* symbol ) {  return rx_queue->SendToBack( symbol , 0) ; }
 
-     inline TQueue::TQueueReceiveResult ReadFromInputBuff( char* symbol ) {  return rx_queue->Receive( symbol , portMAX_DELAY) ; }
+     inline TQueue::TQueueReceiveResult ReadFromInputBuff(char* symbol, TickType_t wait = portMAX_DELAY) { return rx_queue->Receive(symbol, wait); }
 
      void SetIo( readline_io_t *io ) ;
 

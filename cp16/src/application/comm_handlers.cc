@@ -1,5 +1,6 @@
 #include "console_handlers.h"
 #include "comm_handlers_legacy.h"
+#include "command_input.h"
 
 #include "ff.h"
 
@@ -28,7 +29,50 @@
 extern ParametricEq parametricEq0;
 extern ParametricEq parametricEq1;
 
-emb_string uploadingIrPath;
+static emb_string uploadingIrPath;
+static DWORD uploadOffset = 0;
+
+static bool beginIrUpload()
+{
+	uploadingIrPath.clear();
+	uploadOffset = 0;
+	char name[128], path[128];
+	const bool nameOk = CommandInput::line(name);
+	if (!CommandInput::line(path) || !nameOk || !name[0]) return false;
+	emb_string destination = path;
+	destination += name;
+	FATFS fs;
+	FIL file;
+	bool ok = f_mount(&fs, "0:", 1) == FR_OK &&
+			f_open(&file, destination.c_str(), FA_WRITE | FA_OPEN_ALWAYS) == FR_OK;
+	if (ok) ok = f_close(&file) == FR_OK;
+	f_mount(nullptr, "0:", 0);
+	if (ok) uploadingIrPath = destination;
+	return ok;
+}
+
+static bool writeIrPart(const char *data, UINT size)
+{
+	if (!uploadingIrPath.length() || !size || size > 512) return false;
+	FATFS fs;
+	FIL file;
+	bool ok = f_mount(&fs, "0:", 1) == FR_OK &&
+			f_open(&file, uploadingIrPath.c_str(), FA_WRITE | FA_OPEN_EXISTING) == FR_OK;
+	if (ok)
+	{
+		UINT written = 0;
+		// Do not truncate at start_upload. Replace from offset zero only
+		// once the first complete frame has arrived.
+		ok = (!uploadOffset || f_size(&file) == uploadOffset) &&
+				f_lseek(&file, uploadOffset) == FR_OK && f_tell(&file) == uploadOffset &&
+				f_write(&file, data, size, &written) == FR_OK && written == size &&
+				f_truncate(&file) == FR_OK && f_sync(&file) == FR_OK;
+		if (f_close(&file) != FR_OK) ok = false;
+	}
+	f_mount(nullptr, "0:", 0);
+	if (ok) uploadOffset += size;
+	return ok;
+}
 
 uint16_t getDataPartFromStream(TReadLine *rl, char *buf, int maxSize)
 {
@@ -310,6 +354,7 @@ static void ir_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *a
 	msg_console("ir ");
 	if (count < 2)
 	{
+		consoleBusy = false;
 		msg_console("error\rCOMMAND_INCORRECT\r\n");
 		return;
 	}
@@ -373,61 +418,26 @@ static void ir_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *a
 
 	if (command == "start_upload")
 	{
-		char buffer[128];
-		emb_string fileName, filePath;
-		getDataPartFromStream(rl, buffer, 128);
-		fileName = buffer;
-		getDataPartFromStream(rl, buffer, 128);
-		filePath = buffer;
-
-		uploadingIrPath = filePath + fileName;
-		FIL irFile;
-		FATFS fs;
-		f_mount(&fs, "0:", 1);
-		FRESULT res = f_open(&irFile, uploadingIrPath.c_str(), FA_WRITE | FA_OPEN_ALWAYS);
-		if (res == FR_OK)
-		{
-			f_close(&irFile); // can write to file. Path correct
-			msg_console("request_part\r\n");
-		} else {
-			uploadingIrPath.clear();
-			msg_console("error\rDST_PATH_INCORRECT\n");
-		}
-		f_mount(0, "0:", 1);
+		if (beginIrUpload()) msg_console("request_part\r\n");
+		else msg_console("error\rDST_PATH_INCORRECT\n");
 	}
 
 	if (command == "part_upload")
 	{
-		if (count > 2)
+		unsigned size = 0;
+		char end;
+		if (count != 3 || !CommandInput::size(args[2], sizeof(dataBuffer), size) || !size)
 		{
-			char buffer[512];
-			char *pEnd;
-			int32_t streamPos = 0;
-			int32_t bytesToRecieve = kgp_sdk_libc::strtol(args[2], &pEnd, 10);
-			int c;
-			do
-			{
-				rl->RecvChar(c);
-				buffer[streamPos++] = c;
-			} while (streamPos < bytesToRecieve);
-			rl->RecvChar(c); // get last \n
-
-			FIL irFile;
-			FATFS fs;
-			f_mount(&fs, "0:", 1);
-			FRESULT res = f_open(&irFile, uploadingIrPath.c_str(), FA_WRITE | FA_OPEN_EXISTING);
-			if (res == FR_OK)
-			{
-				f_lseek(&irFile, f_size(&irFile));
-				f_write(&irFile, buffer, bytesToRecieve, 0);
-				f_close(&irFile); // can write to file. Path correct
-				msg_console("request_part\r\n");
-			}
-		}
-		else
-		{
+			uploadingIrPath.clear();
 			msg_console("error\rPART_SIZE_INCORRECT\n");
 		}
+		else if (!CommandInput::bytes(dataBuffer, size) || !CommandInput::byte(end) ||
+				 (end != '\n' && end != '\r') || !writeIrPart(dataBuffer, size))
+		{
+			uploadingIrPath.clear();
+			msg_console("error\rPART_WRITE_FAILED\n");
+		}
+		else msg_console("request_part\r\n");
 	}
 
 	if(command == "download")
