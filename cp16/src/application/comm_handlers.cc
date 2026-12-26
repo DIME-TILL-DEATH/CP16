@@ -1,5 +1,6 @@
 #include "console_handlers.h"
 #include "comm_handlers_legacy.h"
+#include "command_input.h"
 
 #include "ff.h"
 
@@ -102,6 +103,50 @@ static void get_bp_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_
 	msg_console("\n");
 }
 
+static int hexDigit(char c)
+{
+	if (c >= '0' && c <= '9') return c - '0';
+	if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+	if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+	return -1;
+}
+
+enum class Frame { Preset, Modules, Reverb };
+
+static bool applyPresetFrame(Frame field)
+{
+	const unsigned size = field == Frame::Modules ? sizeof(current_preset.modules_order) :
+			field == Frame::Reverb ? sizeof(current_preset.reverb_config) : sizeof(preset_data_t);
+	char text[sizeof(preset_data_t) * 2 + 1];
+	if (!CommandInput::line(text) ||
+			kgp_sdk_libc::strlen(text) != size * 2) return false;
+
+	preset_data_t next = current_preset;
+	uint8_t *target = field == Frame::Modules ? next.modules_order :
+			field == Frame::Reverb ? next.reverb_config : reinterpret_cast<uint8_t *>(&next);
+	for (unsigned i = 0; i < size; ++i)
+	{
+		const int high = hexDigit(text[2 * i]);
+		const int low = hexDigit(text[2 * i + 1]);
+		if (high < 0 || low < 0) return false;
+		target[i] = (high << 4) | low;
+	}
+	for (uint8_t module : next.modules_order)
+		if (module >= NUM_MONO_MODULE_TYPES || module == PS) return false;
+	if (next.reverb_config[0] != BYPASS && next.reverb_config[0] != DELAY) return false;
+	if (next.reverb_config[1] != BYPASS && next.reverb_config[1] != ER_MONO &&
+			next.reverb_config[1] != ER_STEREO) return false;
+	if (next.phaser.stages > 2 || (next.delay.on && !next.delay.time)) return false;
+
+	// On this single-core MCU an ISR cannot already be executing while
+	// this task runs. Subsequent audio blocks must skip the entire update.
+	if (__atomic_exchange_n(&isPresetSwitching, true, __ATOMIC_ACQ_REL)) return false;
+	current_preset = next;
+	PRESET_SetDspParameters();
+	__atomic_store_n(&isPresetSwitching, false, __ATOMIC_RELEASE);
+	return true;
+}
+
 static void mconfig_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count)
 {
 	msg_console("%s", args[0]);
@@ -112,30 +157,14 @@ static void mconfig_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr
 		if (command == "set")
 		{
 			consoleBusy = true;
-			char rcvBuffer[512];
-			char wrBuffer[256];
-			kgp_sdk_libc::memset(wrBuffer, 0, 256);
-			int32_t rcvBytesCount = getDataPartFromStream(rl, rcvBuffer, 512);
-
-			for (int i = 0; i < rcvBytesCount / 2; i++)
-			{
-				char w;
-				int c = rcvBuffer[2 * i];
-
-				if (c > 57)
-					c -= 39;
-				w = (c - '0') << 4;
-				c = rcvBuffer[2 * i + 1];
-				if (c > 57)
-					c -= 39;
-				w |= c - '0';
-
-				wrBuffer[i] = w;
-				kgp_sdk_libc::memcpy(&current_preset.modules_order, wrBuffer, MAX_PROCESSING_STAGES);
-			}
+			const bool ok = applyPresetFrame(Frame::Modules);
 			consoleBusy = false;
+			if (!ok)
+			{
+				msg_console("\rPARAM_ERROR\n");
+				return;
+			}
 		}
-		PRESET_SetDspParameters();
 	}
 	msg_console("\r");
 	char hex[3] = { 0, 0, 0 };
@@ -161,30 +190,14 @@ static void rvconfig_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_pt
 		if (command == "set")
 		{
 			consoleBusy = true;
-			char rcvBuffer[16];
-			char wrBuffer[16];
-			kgp_sdk_libc::memset(wrBuffer, 0, 16);
-			int32_t rcvBytesCount = getDataPartFromStream(rl, rcvBuffer, 16);
-
-			for (int i = 0; i < rcvBytesCount / 2; i++)
-			{
-				char w;
-				int c = rcvBuffer[2 * i];
-
-				if (c > 57)
-					c -= 39;
-				w = (c - '0') << 4;
-				c = rcvBuffer[2 * i + 1];
-				if (c > 57)
-					c -= 39;
-				w |= c - '0';
-
-				wrBuffer[i] = w;
-				kgp_sdk_libc::memcpy(&current_preset.reverb_config, wrBuffer, 2);
-			}
+			const bool ok = applyPresetFrame(Frame::Reverb);
 			consoleBusy = false;
+			if (!ok)
+			{
+				msg_console("\rPARAM_ERROR\n");
+				return;
+			}
 		}
-		PRESET_SetDspParameters();
 	}
 	msg_console("\r");
 	char hex[3] = { 0, 0, 0 };
@@ -217,32 +230,20 @@ static void pname_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t
 static void state_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count) {
 	msg_console("%s", args[0]);
 	if (count > 1) {
-		consoleBusy = true;
 		std::emb_string command = args[1];
 
 		msg_console(" %s", args[1]);
-		if (command == "set") {
-			char rcvBuffer[512];
-			char wrBuffer[256];
-			int32_t rcvBytesCount = getDataPartFromStream(rl, rcvBuffer, 512);
-
-			for (int i = 0; i < rcvBytesCount / 2; i++) {
-				char w;
-				int c = rcvBuffer[2 * i];
-
-				if (c > 57)
-					c -= 39;
-				w = (c - '0') << 4;
-				c = rcvBuffer[2 * i + 1];
-				if (c > 57)
-					c -= 39;
-				w |= c - '0';
-				wrBuffer[i] = w;
-				kgp_sdk_libc::memcpy(&current_preset, wrBuffer, sizeof(preset_data_t));
+		if (command == "set")
+		{
+			consoleBusy = true;
+			const bool ok = applyPresetFrame(Frame::Preset);
+			consoleBusy = false;
+			if (!ok)
+			{
+				msg_console("\rPARAM_ERROR\n");
+				return;
 			}
 		}
-		PRESET_SetDspParameters();
-		consoleBusy = false;
 	}
 	msg_console("\r");
 	char hex[3] = { 0, 0, 0 };
