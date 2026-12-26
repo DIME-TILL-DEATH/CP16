@@ -19,6 +19,8 @@
 #include "tasks/spectrumtask.h"
 #include "tasks/usbtask.h"
 
+void pollAudioEvents(TReadLine *rl);
+
 int main(void)
 {
 	ADAU_InitResetPin();
@@ -53,6 +55,7 @@ int main(void)
 	//sudo rfcomm connect rfcomm1 98:D3:33:80:D1:1E
 	ConsoleTask = new TConsoleTask(256) ;
 	ConsoleTask->Create("CONSOLE", 30*configMINIMAL_STACK_SIZE, 1) ;
+	ConsoleTask->SetPollHandler(pollAudioEvents);
 	ConsoleTask->SetIo(&bt_io);
 	ConsoleTask->SetNoSyncMode();
 

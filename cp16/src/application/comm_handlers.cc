@@ -904,6 +904,15 @@ static void fw_update_command_handler(TReadLine *rl, TReadLine::const_symbol_typ
 	}
 }
 //================================================LA3 COMMS=============================================================
+void pollAudioEvents(TReadLine *rl)
+{
+	if (clipPending)
+	{
+		clipPending = false;
+		clip_comm_handler(rl, nullptr, 0);
+	}
+}
+
 static void la3map_command_handler(TReadLine *rl, TReadLine::const_symbol_type_ptr_t *args, const size_t count){
 #ifdef __LA3_MOD__
 	if(count<2){

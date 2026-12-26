@@ -154,7 +154,8 @@ void DSP_config_reverb_section(DSP_module_type_t delay_processing, DSP_module_ty
 }
 
 //================================Main processing routine=================================
-bool isPresetSwitching = false;
+volatile bool isPresetSwitching = false;
+volatile bool clipPending = false;
 
 uint8_t __CCM_BSS__ frame_part = 0;
 uint8_t __CCM_BSS__ aux_samples[BLOCK_SIZE * 2][5];
@@ -354,20 +355,8 @@ extern "C" void DMA1_Stream3_IRQHandler()
 			irInClips = irInClipCounter;
 			irOutClips = irOutClipCounter;
 
-			static volatile bool fst = true;
-			if (fst) {
-				fst = false;
-				return;
-			}
-
-			if(!consoleBusy){
-				BaseType_t HigherPriorityTaskWoken;
-				char cmd[] = "clip\r\n";
-				for (size_t i = 0; i < 7; i++)
-					ConsoleTask->WriteToInputBuffFromISR(cmd + i, &HigherPriorityTaskWoken);
-
-				portYIELD_FROM_ISR(HigherPriorityTaskWoken);
-			}
+			// IRQ priority 1 cannot call FreeRTOS (max syscall priority 5).
+			clipPending = true;
 		} else {
 			irInClips = 0;
 			irOutClips = 0;
