@@ -12,7 +12,7 @@ def part(path, first, after):
     return source[start:source.index(after, start)]
 
 
-def check(*parts):
+def check(*parts, flags=()):
     header = """
 #include <cassert>
 #include <cstdint>
@@ -35,6 +35,6 @@ void __DMB() {}
         exe = d / 'test'
         subprocess.run(['g++', '-std=c++17', '-O2', '-fsanitize=undefined',
                         '-fno-sanitize-recover=all', '-I', d, '-I', app,
-                        '-I', app / '../include', '-x', 'c++', '-', '-o', exe],
+                        '-I', app / '../include', *flags, '-x', 'c++', '-', '-o', exe],
                        input='\n'.join([header, *parts]), text=True, check=True)
         subprocess.run([exe], check=True, timeout=10)

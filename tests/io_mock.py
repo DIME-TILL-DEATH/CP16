@@ -18,7 +18,7 @@ fat = r"""
 using UINT = unsigned;
 using DWORD = uint32_t;
 enum FRESULT { FR_OK, FR_NO_FILESYSTEM, FR_DISK_ERR, FR_NO_PATH, FR_NO_FILE,
-               FR_TIMEOUT, FR_INVALID_PARAMETER };
+               FR_TIMEOUT, FR_NOT_READY, FR_INVALID_PARAMETER };
 enum { FA_READ=1, FA_WRITE=2, FA_OPEN_ALWAYS=4, FA_OPEN_EXISTING=0, FA_CREATE_ALWAYS=8 };
 struct FIL { unsigned offset = 0; };
 struct FATFS {};
