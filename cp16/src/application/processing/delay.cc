@@ -8,6 +8,7 @@
 
 #define DELAY_BUFF_SIZE 12000
 int16_t del_buf[DELAY_BUFF_SIZE];
+static volatile bool resettingDelay = false;
 
 float del_accL;
 float del_accR;
@@ -70,6 +71,12 @@ void SetHPF_d(float fCut)
 uint8_t decimation_counter = 0;
 void DELAY_Process(float* inl , float* inr, float* outl, float* outr)
 {
+	if (resettingDelay)
+	{
+		*outl = *inl;
+		*outr = *inr;
+		return;
+	}
 	float in = delay_aafilt.process(*inl, 3);
 	if(decimation_counter == DECIMATION_COEFFICIENT-1)
 	{
@@ -82,7 +89,7 @@ void DELAY_Process(float* inl , float* inr, float* outl, float* outr)
 		in = in * 32767.0f;
 
 		del_ph += del_ra;
-		if(del_ph > 1.0f) del_ph = 0.0f;
+		if(del_ph >= 1.0f) del_ph = 0.0f;
 		wh = vector_sin[(uint32_t)(del_ph * 16384.0f)] * 0.00006103515625f;
 		wh *= del_wh;
 		fr = del_p;
@@ -150,12 +157,15 @@ void DELAY_SetParameters(DELAY_param_type_t param_type, uint32_t val)
 	//	case 10: del_ra = powf(va, 2.0f) * (0.0002f/powf(127.0f, 2.0f)) + 0.00001f; break;
 		case DELAY_TIME:
 		{
-			del_p1 = (val * 48000.0f/1000.0f) / DECIMATION_COEFFICIENT;
-
-			if(del_p1 > DELAY_BUFF_SIZE) del_p1 = DELAY_BUFF_SIZE;
+			// Clamp before multiplication. A zero length is not a valid ring.
+			const uint32_t ms = val < 1 ? 1 : (val > 500 ? 500 : val);
+			resettingDelay = true;
+			__DMB();
+			del_p1 = ms * (48 / DECIMATION_COEFFICIENT);
 			del_p2 = del_p1 / 2;
-
-			kgp_sdk_libc::memset(del_buf, 0, DELAY_BUFF_SIZE);
+			DELAY_MemClear();
+			__DMB();
+			resettingDelay = false;
 			break;
 		}
 	}
@@ -163,5 +173,8 @@ void DELAY_SetParameters(DELAY_param_type_t param_type, uint32_t val)
 
 void DELAY_MemClear()
 {
-	kgp_sdk_libc::memset(del_buf, 0, DELAY_BUFF_SIZE);
+	kgp_sdk_libc::memset(del_buf, 0, sizeof(del_buf));
+	del_p = 0;
+	decimation_counter = 0;
+	del_accL = del_accR = del_acc_fed = 0.0f;
 }

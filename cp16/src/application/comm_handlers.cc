@@ -845,10 +845,17 @@ static void delay_time_comm_handler(TReadLine *rl, TReadLine::const_symbol_type_
 		if (count == 2)
 		{
 			char *end;
-			current_preset.delay.time = kgp_sdk_libc::strtol(args[1], &end, 16);
+			const long ms = kgp_sdk_libc::strtol(args[1], &end, 16);
+			if (end == args[1] || *end || ms < 1 || ms > 500)
+			{
+				msg_console("%s PARAM_ERROR\n", args[0]);
+				return;
+			}
+			current_preset.delay.time = ms;
 			DELAY_SetParameters(DELAY_TIME, current_preset.delay.time);
+			msg_console("%s %s\n", args[0], args[1]);
 		}
-		msg_console("%s %s\n", args[0], args[1]);
+		else msg_console("%s %x\n", args[0], current_preset.delay.time);
 	}
 }
 
