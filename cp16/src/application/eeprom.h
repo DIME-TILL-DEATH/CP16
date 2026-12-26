@@ -11,6 +11,7 @@ float convertToFloat(uint8_t* in);
 
 
 void EEPROM_FolderInit();
+bool EEPROM_StorageReady();
 FRESULT EEPROM_FsFormat();
 
 void EEPROM_SaveSys();
